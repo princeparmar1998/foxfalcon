@@ -167,7 +167,7 @@ export function ForumStyleHero() {
               <span className="px-3 py-1 bg-white/10 backdrop-blur-md border border-white/20 text-white text-[11px] font-semibold tracking-[0.25em] uppercase rounded-full">
                 {slide.category}
               </span>
-              <span className="text-white/40 text-xs tracking-widest uppercase font-mono">
+              <span className="hidden text-white/40 text-xs tracking-widest uppercase font-mono">
                 // {slide.fit}
               </span>
             </motion.div>

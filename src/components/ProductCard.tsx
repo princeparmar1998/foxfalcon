@@ -331,7 +331,7 @@ const fitTag = product.fitTag
               </button>
             )}
             {fitTag && (
-              <div className="flex items-center gap-1 mt-1 text-xs font-medium text-primary">
+              <div className="flex items-center gap-1 mt-1 text-xs font-medium text-primary hidden">
                 <Sparkles className="w-2 h-2 text-primary" />
                 <span>{fitTag}</span>
               </div>
