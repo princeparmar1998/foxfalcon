@@ -2,8 +2,9 @@ import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { toast } from "sonner";
 
-interface CartItem {
-  id: string;
+export interface CartItem {
+  id: string; // Unique cart item id (e.g. productId-size-color)
+  productId?: string; // The actual product ID
   name: string;
   price: number;
   image: string;
@@ -14,7 +15,7 @@ interface CartItem {
 
 interface CartStore {
   items: CartItem[];
-  addItem: (data: CartItem) => void;
+  addItem: (data: Omit<CartItem, "id"> & { id?: string }) => void;
   removeItem: (id: string) => void;
   updateQuantity: (id: string, quantity: number) => void;
   clearCart: () => void;
@@ -24,15 +25,24 @@ export const useCart = create<CartStore>()(
   persist(
     (set, get) => ({
       items: [],
-      addItem: (data: CartItem) => {
+      addItem: (data) => {
         const currentItems = get().items;
-        const existingItem = currentItems.find((item) => item.id === data.id && item.size === data.size);
+        // Generate a unique ID based on product ID, size, and color
+        const cartItemId = data.id || `${data.productId}-${data.size || "nosize"}-${data.color || "nocolor"}`;
+        
+        const existingItem = currentItems.find((item) => item.id === cartItemId);
 
         if (existingItem) {
           return toast.info("Item already in cart");
         }
 
-        set({ items: [...get().items, data] });
+        const newItem: CartItem = {
+          ...data,
+          id: cartItemId,
+          productId: data.productId || data.id || cartItemId,
+        } as CartItem;
+
+        set({ items: [...get().items, newItem] });
         toast.success("Item added to cart");
       },
       removeItem: (id: string) => {
@@ -54,3 +64,4 @@ export const useCart = create<CartStore>()(
     }
   )
 );
+

@@ -1,0 +1,218 @@
+import { Prisma } from "@prisma/client";
+import { db } from "@/lib/db";
+import type { PrintZoneConfig } from "./types";
+
+const TSHIRT_ZONES: PrintZoneConfig[] = [
+  {
+    id: "front_chest",
+    label: "Front Chest",
+    rayOrigin: [0.14, 0.18, 2.0],
+    rayDir: [0, 0, -1],
+    maxOffsetX: 0.25,
+    maxOffsetY: 0.28,
+    defaultScale: 0.22,
+    cameraView: "front",
+  },
+  {
+    id: "full_front",
+    label: "Full Front",
+    rayOrigin: [0, 0.05, 2.0],
+    rayDir: [0, 0, -1],
+    maxOffsetX: 0.22,
+    maxOffsetY: 0.3,
+    defaultScale: 0.44,
+    cameraView: "front",
+  },
+  {
+    id: "back",
+    label: "Full Back",
+    rayOrigin: [0, 0.06, -2.0],
+    rayDir: [0, 0, 1],
+    maxOffsetX: 0.22,
+    maxOffsetY: 0.3,
+    defaultScale: 0.46,
+    cameraView: "back",
+  },
+  {
+    id: "upper_back",
+    label: "Upper Back",
+    rayOrigin: [0, 0.28, -2.0],
+    rayDir: [0, 0, 1],
+    maxOffsetX: 0.22,
+    maxOffsetY: 0.18,
+    defaultScale: 0.26,
+    cameraView: "back",
+  },
+  {
+    id: "left_sleeve",
+    label: "Left Sleeve",
+    rayOrigin: [2.0, 0.22, 0.02],
+    rayDir: [-1, -0.1, 0],
+    maxOffsetX: 0.12,
+    maxOffsetY: 0.12,
+    defaultScale: 0.16,
+    cameraView: "right",
+  },
+  {
+    id: "right_sleeve",
+    label: "Right Sleeve",
+    rayOrigin: [-2.0, 0.22, 0.02],
+    rayDir: [1, -0.1, 0],
+    maxOffsetX: 0.12,
+    maxOffsetY: 0.12,
+    defaultScale: 0.16,
+    cameraView: "left",
+  },
+];
+
+const HOODIE_ZONES: PrintZoneConfig[] = [
+  {
+    id: "front_chest",
+    label: "Front Chest",
+    rayOrigin: [0.16, 0.22, 2.0],
+    rayDir: [0, 0, -1],
+    maxOffsetX: 0.22,
+    maxOffsetY: 0.22,
+    defaultScale: 0.2,
+    cameraView: "front",
+  },
+  {
+    id: "full_front",
+    label: "Full Front",
+    rayOrigin: [0, 0.14, 2.0],
+    rayDir: [0, 0, -1],
+    maxOffsetX: 0.22,
+    maxOffsetY: 0.22,
+    defaultScale: 0.36,
+    cameraView: "front",
+  },
+  {
+    id: "back",
+    label: "Full Back",
+    rayOrigin: [0, 0.02, -2.0],
+    rayDir: [0, 0, 1],
+    maxOffsetX: 0.22,
+    maxOffsetY: 0.28,
+    defaultScale: 0.44,
+    cameraView: "back",
+  },
+  {
+    id: "upper_back",
+    label: "Upper Back",
+    rayOrigin: [0, 0.2, -2.0],
+    rayDir: [0, 0, 1],
+    maxOffsetX: 0.2,
+    maxOffsetY: 0.16,
+    defaultScale: 0.24,
+    cameraView: "back",
+  },
+  {
+    id: "left_sleeve",
+    label: "Left Sleeve",
+    rayOrigin: [2.0, 0.08, 0.04],
+    rayDir: [-1, -0.08, 0],
+    maxOffsetX: 0.12,
+    maxOffsetY: 0.18,
+    defaultScale: 0.15,
+    cameraView: "right",
+  },
+  {
+    id: "right_sleeve",
+    label: "Right Sleeve",
+    rayOrigin: [-2.0, 0.08, 0.04],
+    rayDir: [1, -0.08, 0],
+    maxOffsetX: 0.12,
+    maxOffsetY: 0.18,
+    defaultScale: 0.15,
+    cameraView: "left",
+  },
+];
+
+export const DEFAULT_STUDIO_GARMENTS = [
+  {
+    name: "Regular Fit T-Shirt",
+    slug: "regular-tshirt",
+    gender: "MEN",
+    category: "T-Shirts",
+    modelUrl: "/models/tshirt.glb",
+    defaultColor: "#111114",
+    defaultFabric: "cotton-jersey",
+    printZones: { scaleMultiplier: [1, 1, 1], zones: TSHIRT_ZONES },
+  },
+  {
+    name: "Oversized Drop-Shoulder Tee",
+    slug: "oversized-tshirt",
+    gender: "UNISEX",
+    category: "T-Shirts",
+    modelUrl: "/models/tshirt.glb",
+    defaultColor: "#E8E0D2",
+    defaultFabric: "heavyweight-cotton",
+    printZones: { scaleMultiplier: [1.1, 1.04, 1.08], zones: TSHIRT_ZONES },
+  },
+  {
+    name: "Boxy-Fit Streetwear Tee",
+    slug: "boxy-tshirt",
+    gender: "MEN",
+    category: "T-Shirts",
+    modelUrl: "/models/tshirt.glb",
+    defaultColor: "#17253B",
+    defaultFabric: "vintage-wash",
+    printZones: { scaleMultiplier: [1.12, 0.95, 1.08], zones: TSHIRT_ZONES },
+  },
+  {
+    name: "Women's Relaxed Tee",
+    slug: "womens-relaxed-tee",
+    gender: "WOMEN",
+    category: "T-Shirts",
+    modelUrl: "/models/tshirt.glb",
+    defaultColor: "#F5F5F5",
+    defaultFabric: "cotton-jersey",
+    printZones: { scaleMultiplier: [0.95, 0.96, 0.95], zones: TSHIRT_ZONES },
+  },
+  {
+    name: "Heavyweight Street Hoodie",
+    slug: "heavyweight-hoodie",
+    gender: "MEN",
+    category: "Hoodies",
+    modelUrl: "/models/hoodie.glb",
+    defaultColor: "#111114",
+    defaultFabric: "fleece",
+    printZones: { scaleMultiplier: [1, 1, 1], zones: HOODIE_ZONES },
+  },
+  {
+    name: "Oversized French Terry Hoodie",
+    slug: "oversized-hoodie",
+    gender: "UNISEX",
+    category: "Hoodies",
+    modelUrl: "/models/hoodie.glb",
+    defaultColor: "#4A3528",
+    defaultFabric: "french-terry",
+    printZones: { scaleMultiplier: [1.08, 1.03, 1.08], zones: HOODIE_ZONES },
+  },
+  {
+    name: "Women's Cropped Hoodie",
+    slug: "womens-cropped-hoodie",
+    gender: "WOMEN",
+    category: "Hoodies",
+    modelUrl: "/models/hoodie.glb",
+    defaultColor: "#8B8E94",
+    defaultFabric: "fleece",
+    printZones: { scaleMultiplier: [0.96, 0.88, 0.96], zones: HOODIE_ZONES },
+  },
+];
+
+export async function ensureStudioGarmentsSeeded() {
+  const count = await db.studioGarment.count();
+  if (count > 0) return;
+
+  for (const garment of DEFAULT_STUDIO_GARMENTS) {
+    await db.studioGarment.upsert({
+      where: { slug: garment.slug },
+      update: {},
+      create: {
+        ...garment,
+        printZones: garment.printZones as unknown as Prisma.InputJsonValue,
+      },
+    });
+  }
+}

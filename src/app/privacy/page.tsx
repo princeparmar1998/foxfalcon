@@ -5,8 +5,8 @@ import { Card } from "@/components/ui/card";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy | Fox Falcon",
-  description: "Read the Fox Falcon privacy policy to understand how we safeguard your personal information, customized artwork, and transaction history.",
+  title: "Privacy Policy | Knightos",
+  description: "Read the Knightos privacy policy to understand how we safeguard your personal information, customized artwork, and transaction history.",
 };
 
 export default function PrivacyPage() {
@@ -31,7 +31,7 @@ export default function PrivacyPage() {
           PRIVACY POLICY
         </h1>
         <p className="text-muted-foreground text-sm">
-          Last Updated: June 16, 2026. Your privacy and trust are paramount to Fox Falcon.
+          Last Updated: June 16, 2026. Your privacy and trust are paramount to Knightos.
         </p>
       </div>
 
@@ -109,7 +109,7 @@ export default function PrivacyPage() {
             7. Contact Us
           </h3>
           <p className="text-sm text-muted-foreground leading-relaxed">
-            If you have questions about our privacy policies or wish to request the deletion of your account records, please contact us at <span className="text-foreground font-semibold">support@foxfalcon.com</span>.
+            If you have questions about our privacy policies or wish to request the deletion of your account records, please contact us at <span className="text-foreground font-semibold">support@knightos.com</span>.
           </p>
         </div>
       </Card>

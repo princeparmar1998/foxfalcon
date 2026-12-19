@@ -34,7 +34,8 @@ export default function ContactPage() {
     email: "",
     subject: "",
     category: "order",
-    message: ""
+    message: "",
+    attachment: null as File | null
   });
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -61,7 +62,8 @@ export default function ContactPage() {
       email: "",
       subject: "",
       category: "order",
-      message: ""
+      message: "",
+      attachment: null
     });
     setSuccess(false);
   };
@@ -103,25 +105,32 @@ export default function ContactPage() {
           <div className="space-y-4 pt-4 border-t border-border/40">
             <h2 className="text-lg font-black uppercase tracking-wider text-muted-foreground">Direct Assistance</h2>
             <div className="space-y-4 font-sans text-xs">
+              <div className="flex items-start gap-3">
+                <MapPin className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-muted-foreground font-semibold">Flagship Retail Store:</p>
+                  <p className="font-bold text-foreground leading-relaxed">Shop No. GF-02, RRV Regal Mall, In Front of People's University, Near Elegant Business Park, Ayodhya Bypass, Bhopal, MP 462037</p>
+                </div>
+              </div>
               <div className="flex items-center gap-3">
                 <Mail className="w-4 h-4 text-primary shrink-0" />
                 <div>
                   <p className="text-muted-foreground font-semibold">Email support:</p>
-                  <a href="mailto:support@foxfalcon.com" className="font-bold hover:text-primary transition-colors">support@foxfalcon.com</a>
+                  <a href="mailto:support@knightos.com" className="font-bold hover:text-primary transition-colors">support@knightos.com</a>
                 </div>
               </div>
               <div className="flex items-center gap-3">
                 <Phone className="w-4 h-4 text-primary shrink-0" />
                 <div>
                   <p className="text-muted-foreground font-semibold">Contact hotline:</p>
-                  <a href="tel:+18005557788" className="font-bold hover:text-primary transition-colors">+1 (800) 555-7788</a>
+                  <a href="tel:+919958958313" className="font-bold hover:text-primary transition-colors">+91 9958958313</a>
                 </div>
               </div>
               <div className="flex items-center gap-3">
                 <Clock className="w-4 h-4 text-primary shrink-0" />
                 <div>
-                  <p className="text-muted-foreground font-semibold">Response timing:</p>
-                  <p className="font-bold">Mon - Sat: 9:00 AM - 6:00 PM (EST)</p>
+                  <p className="text-muted-foreground font-semibold">Store & Support Hours:</p>
+                  <p className="font-bold">Mon - Sun: 11:00 AM - 10:00 PM (IST)</p>
                 </div>
               </div>
             </div>
@@ -139,7 +148,7 @@ export default function ContactPage() {
                 <div className="space-y-2">
                   <h3 className="text-2xl font-black uppercase tracking-tighter">Inquiry Received</h3>
                   <p className="text-xs text-muted-foreground max-w-sm mx-auto font-sans leading-relaxed">
-                    Thank you for contacting Fox Falcon. We have catalogued your support ticket under #{Math.floor(100000 + Math.random() * 900000)}. Our support representatives will get back to you within 12-24 business hours.
+                    Thank you for contacting Knightos. We have catalogued your support ticket under #{Math.floor(100000 + Math.random() * 900000)}. Our support representatives will get back to you within 12-24 business hours.
                   </p>
                 </div>
                 <Button 
@@ -218,6 +227,17 @@ export default function ContactPage() {
                     className="w-full min-h-[140px] bg-muted/20 border border-border text-sm rounded-xl px-4 py-3 text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/40 font-medium"
                     required
                   />
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Attach Image (Optional)</label>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => setFormData({ ...formData, attachment: e.target.files?.[0] || null })}
+                    className="w-full bg-muted/20 border border-border text-xs rounded-xl px-4 py-3 text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/40"
+                  />
+                  <p className="text-[10px] text-muted-foreground">For return/exchange requests, please attach a photo of the product issue.</p>
                 </div>
 
                 <Button 

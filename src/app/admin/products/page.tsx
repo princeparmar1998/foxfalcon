@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import {
   Plus,
   Search,
@@ -72,9 +73,18 @@ export default function AdminProductsPage() {
   const [images, setImages] = useState<string[]>([]);
   const [sizes, setSizes] = useState<string[]>(["S", "M", "L", "XL"]);
   const [colors, setColors] = useState<string[]>(["Black", "White", "Orange"]);
+  const [masterColors, setMasterColors] = useState<any[]>([]);
+  const [masterSizes, setMasterSizes] = useState<any[]>([]);
   const [isFeatured, setIsFeatured] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [uploadingCount, setUploadingCount] = useState(0);
+
+  const getProductTotalStock = (product: any): number => {
+    if (Array.isArray(product?.stocks)) {
+      return product.stocks.reduce((sum: number, s: any) => sum + (Number(s.quantity) || 0), 0);
+    }
+    return Number(product?.inventory) || 0;
+  };
 
   const handleImageUploads = async (files: FileList | File[]) => {
     if (!files || files.length === 0) return;
@@ -131,6 +141,22 @@ export default function AdminProductsPage() {
     fetchProducts(activeTab);
   }, [activeTab]);
 
+  useEffect(() => {
+    async function fetchMasterData() {
+      try {
+        const [colors, sizes] = await Promise.all([
+          adminApi.getColors(),
+          adminApi.getSizes()
+        ]);
+        setMasterColors(colors);
+        setMasterSizes(sizes);
+      } catch (err) {
+        showToast.error("Failed to load master colors/sizes", err);
+      }
+    }
+    fetchMasterData();
+  }, []);
+
   const handleResetForm = () => {
     setEditingProduct(null);
     setName("");
@@ -139,7 +165,8 @@ export default function AdminProductsPage() {
     setCategoryName("T-Shirts");
     setInventory("50");
     setImages([]);
-    setSizes(["S", "M", "L", "XL"]);
+    setSizes(masterSizes.length > 0 ? [masterSizes[0].name] : ["S", "M", "L", "XL"]);
+    setColors(masterColors.length > 0 ? [masterColors[0].name] : ["Black"]);
     setIsFeatured(false);
     setBulkInput("");
     setBulkProducts([]);
@@ -147,15 +174,23 @@ export default function AdminProductsPage() {
   };
 
   const handleStartEdit = (product: any) => {
+    const totalStock = getProductTotalStock(product);
+    const productSizes = Array.from(
+      new Set<string>((product.stocks || []).map((s: any) => s.size?.name).filter(Boolean))
+    );
+    const productColors = Array.from(
+      new Set<string>((product.stocks || []).map((s: any) => s.color?.name).filter(Boolean))
+    );
+
     setEditingProduct(product);
     setName(product.name);
     setDescription(product.description);
     setPrice(product.price.toString());
     setCategoryName(product.category?.name || "T-Shirts");
-    setInventory(product.inventory.toString());
+    setInventory(totalStock.toString());
     setImages(product.images || []);
-    setSizes(product.sizes || ["S", "M", "L", "XL"]);
-    setColors(product.colors || ["Black", "White", "Orange"]);
+    setSizes(productSizes.length > 0 ? productSizes : (product.sizes || []));
+    setColors(productColors.length > 0 ? productColors : (product.colors || []));
     setIsFeatured(product.isFeatured || false);
     setDialogTab("single");
     setIsOpen(true);
@@ -166,6 +201,11 @@ export default function AdminProductsPage() {
     e.preventDefault();
     if (!name || !description || !price || !categoryName) {
       showToast.error("Validation Error", "Please fill in all required fields.");
+      return;
+    }
+
+    if (sizes.length === 0 || colors.length === 0) {
+      showToast.error("Validation Error", "Please select at least one size and one color.");
       return;
     }
 
@@ -251,7 +291,7 @@ export default function AdminProductsPage() {
             categoryName: item.categoryName || "T-Shirts",
             price: item.price.toString(),
             inventory: (item.inventory || "50").toString(),
-            description: item.description || `Premium custom ${item.categoryName || "T-Shirts"} garment by Fox Falcon.`,
+            description: item.description || `Premium custom ${item.categoryName || "T-Shirts"} garment by Knightos.`,
             sizes: Array.isArray(item.sizes) ? item.sizes : ["S", "M", "L", "XL"],
             colors: Array.isArray(item.colors) ? item.colors : ["Black", "White", "Orange"],
             images: Array.isArray(item.images) ? item.images : ["https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?q=80&w=800&auto=format&fit=crop"],
@@ -276,7 +316,7 @@ export default function AdminProductsPage() {
           const categoryName = parts[1] || "T-Shirts";
           const price = parts[2] || "0";
           const inventory = parts[3] || "50";
-          const description = parts[4] || `Premium custom ${categoryName} custom-designed garment by Fox Falcon.`;
+          const description = parts[4] || `Premium custom ${categoryName} custom-designed garment by Knightos.`;
           const sizes = parts[5] ? parts[5].split(";").map(s => s.trim()) : ["S", "M", "L", "XL"];
           const colors = parts[6] ? parts[6].split(";").map(c => c.trim()) : ["Black", "White", "Orange"];
           const images = parts[7] ? parts[7].split(";").map(img => img.trim()) : ["https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?q=80&w=800&auto=format&fit=crop"];
@@ -346,7 +386,7 @@ export default function AdminProductsPage() {
       {
         "name": "Oversized Falcon Graphic Tee",
         "categoryName": "T-Shirts",
-        "price": "45.00",
+        "price": "1499.00",
         "inventory": "100",
         "description": "Heavyweight vintage-washed custom graphic streetwear tee with drop-shoulder detail.",
         "sizes": ["S", "M", "L", "XL", "XXL"],
@@ -357,7 +397,7 @@ export default function AdminProductsPage() {
       {
         "name": "Falcon Stealth Utility Cargo",
         "categoryName": "Pants",
-        "price": "95.00",
+        "price": "3999.00",
         "inventory": "75",
         "description": "Premium utility multi-pocket cargo pants featuring straps and durable zippers.",
         "sizes": ["M", "L", "XL"],
@@ -371,8 +411,8 @@ export default function AdminProductsPage() {
   };
 
   const handleLoadSampleCSV = () => {
-    const sample = `Streetwear Acid Tee,T-Shirts,49.99,120,Acid washed organic cotton drop shoulder tee,S;M;L;XL,Acid Black;Acid Wash,https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?q=80&w=800&auto=format&fit=crop
-Stealth Tech Windbreaker,Hoodies,119.99,40,Lightweight water resistant utility windbreaker,M;L;XL,Carbon Black,https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?q=80&w=800&auto=format&fit=crop`;
+    const sample = `Streetwear Acid Tee,T-Shirts,1499.00,120,Acid washed organic cotton drop shoulder tee,S;M;L;XL,Acid Black;Acid Wash,https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?q=80&w=800&auto=format&fit=crop
+Stealth Tech Windbreaker,Hoodies,3999.00,40,Lightweight water resistant utility windbreaker,M;L;XL,Carbon Black,https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?q=80&w=800&auto=format&fit=crop`;
     setBulkInput(sample);
     setBulkFormat("csv");
   };
@@ -488,8 +528,9 @@ Stealth Tech Windbreaker,Hoodies,119.99,40,Lightweight water resistant utility w
               <TableBody>
                 {filteredProducts.map((product) => {
                   const imageSrc = product.images?.[0] || "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?q=80&w=800&auto=format&fit=crop";
-                  const isOutOfStock = product.inventory <= 0;
-                  const isLowStock = product.inventory > 0 && product.inventory < 15;
+                  const totalStock = getProductTotalStock(product);
+                  const isOutOfStock = totalStock <= 0;
+                  const isLowStock = totalStock > 0 && totalStock < 15;
 
                   return (
                     <TableRow key={product.id} className="border-border hover:bg-muted/50 transition-colors group">
@@ -514,8 +555,8 @@ Stealth Tech Windbreaker,Hoodies,119.99,40,Lightweight water resistant utility w
                           {product.category?.name || "T-Shirts"}
                         </Badge>
                       </TableCell>
-                      <TableCell className="font-black text-primary">${parseFloat(product.price).toFixed(2)}</TableCell>
-                      <TableCell className="font-bold">{product.inventory}</TableCell>
+                      <TableCell className="font-black text-primary">₹{parseFloat(product.price).toFixed(2)}</TableCell>
+                      <TableCell className="font-bold">{totalStock}</TableCell>
                       <TableCell>
                         <Badge
                           variant="outline"
@@ -666,13 +707,13 @@ Stealth Tech Windbreaker,Hoodies,119.99,40,Lightweight water resistant utility w
                 </div>
                 <div className="space-y-2">
                   <div className="flex items-center gap-1.5">
-                    <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Price ($) *</label>
+                    <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Price (₹) *</label>
                     <div className="relative group inline-block">
                       <HelpCircle className="w-3.5 h-3.5 text-muted-foreground hover:text-foreground cursor-pointer transition-colors" />
                       <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover:block bg-popover border border-border text-popover-foreground text-[10px] font-medium p-3 rounded-lg shadow-2xl w-64 text-left normal-case leading-relaxed z-50">
                         <div className="font-bold text-primary mb-1 uppercase tracking-wider">💡 Price Optimization</div>
                         <ul className="space-y-1 text-muted-foreground">
-                          <li>• <strong>$100</strong> ki jagah <strong>$99</strong> ya <strong>$99.99</strong> likhein (Psychological Pricing).</li>
+                          <li>• <strong>₹1000</strong> ki jagah <strong>₹999</strong> ya <strong>₹999.00</strong> likhein (Psychological Pricing).</li>
                           <li>• <strong>Discount</strong> word ki jagah <strong>"Special Offer"</strong> bolein.</li>
                         </ul>
                       </div>
@@ -681,7 +722,7 @@ Stealth Tech Windbreaker,Hoodies,119.99,40,Lightweight water resistant utility w
                   <Input
                     type="number"
                     step="0.01"
-                    placeholder="e.g. 59.99"
+                    placeholder="e.g. 2999.00"
                     value={price}
                     onChange={(e) => setPrice(e.target.value)}
                     required
@@ -816,31 +857,97 @@ Stealth Tech Windbreaker,Hoodies,119.99,40,Lightweight water resistant utility w
               </div>
 
               <div className="space-y-2">
-                <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground block mb-2">Available Sizes *</label>
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
+                    Available Sizes *
+                  </label>
+                  <Link href="/admin/sizes" className="text-[11px] font-bold text-primary hover:underline">
+                    Manage in Master →
+                  </Link>
+                </div>
                 <div className="flex flex-wrap gap-2">
-                  {["XS", "S", "M", "L", "XL", "XXL", "3XL"].map((size) => {
-                    const isSelected = sizes.includes(size);
+                  {masterSizes.map((size) => {
+                    const isSelected = sizes.includes(size.name);
                     return (
                       <button
-                        key={size}
+                        key={size.id}
                         type="button"
-                        onClick={() => {
-                          if (isSelected) {
-                            setSizes(sizes.filter((s) => s !== size));
-                          } else {
-                            setSizes([...sizes, size]);
-                          }
-                        }}
-                        className={`w-10 h-10 rounded-lg border-2 flex items-center justify-center font-bold text-xs transition-all ${isSelected
-                          ? "border-primary bg-primary text-primary-foreground scale-105"
-                          : "border-border text-muted-foreground hover:border-primary/50"
-                          }`}
+                        onClick={() =>
+                          setSizes((prev) =>
+                            prev.includes(size.name)
+                              ? prev.filter((s) => s !== size.name)
+                              : [...prev, size.name]
+                          )
+                        }
+                        className={cn(
+                          "h-10 px-3 rounded-lg border-2 font-bold text-xs transition-all",
+                          isSelected
+                            ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                            : "border-border bg-muted/30 text-muted-foreground hover:border-primary/50 hover:text-foreground"
+                        )}
                       >
-                        {size}
+                        {size.name}
                       </button>
                     );
                   })}
                 </div>
+                {masterSizes.length === 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    No master sizes found.{" "}
+                    <Link href="/admin/sizes" className="text-primary underline font-semibold">
+                      Add sizes in Master → Sizes
+                    </Link>
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
+                    Available Colors *
+                  </label>
+                  <Link href="/admin/colors" className="text-[11px] font-bold text-primary hover:underline">
+                    Manage in Master →
+                  </Link>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {masterColors.map((color) => {
+                    const isSelected = colors.includes(color.name);
+                    return (
+                      <button
+                        key={color.id}
+                        type="button"
+                        onClick={() =>
+                          setColors((prev) =>
+                            prev.includes(color.name)
+                              ? prev.filter((c) => c !== color.name)
+                              : [...prev, color.name]
+                          )
+                        }
+                        className={cn(
+                          "h-10 px-3 rounded-lg border-2 font-bold text-xs transition-all flex items-center gap-2",
+                          isSelected
+                            ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                            : "border-border bg-muted/30 text-muted-foreground hover:border-primary/50 hover:text-foreground"
+                        )}
+                      >
+                        <span
+                          className="w-4 h-4 rounded-full border border-black/20 shrink-0"
+                          style={{ backgroundColor: color.hexCode || "#000000" }}
+                        />
+                        {color.name}
+                      </button>
+                    );
+                  })}
+                </div>
+                {masterColors.length === 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    No master colors found.{" "}
+                    <Link href="/admin/colors" className="text-primary underline font-semibold">
+                      Add colors in Master → Colors
+                    </Link>
+                  </p>
+                )}
               </div>
 
               <div className="space-y-2">
@@ -1009,7 +1116,7 @@ Stealth Tech Windbreaker,Hoodies,119.99,40,Lightweight water resistant utility w
                             <TableCell className="py-2">
                               <Badge variant="secondary" className="text-[8px] font-bold">{p.categoryName}</Badge>
                             </TableCell>
-                            <TableCell className="font-black text-primary py-2">${parseFloat(p.price).toFixed(2)}</TableCell>
+                            <TableCell className="font-black text-primary py-2">₹{parseFloat(p.price).toFixed(2)}</TableCell>
                             <TableCell className="font-bold py-2">{p.inventory}</TableCell>
                             <TableCell className="text-right py-2 text-[10px] text-muted-foreground font-semibold">{p.sizes.join(",")}</TableCell>
                           </TableRow>

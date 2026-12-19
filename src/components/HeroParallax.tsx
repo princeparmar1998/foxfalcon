@@ -23,7 +23,7 @@ export function HeroParallax() {
       <div className="absolute inset-0 z-0">
         <Image
           src="https://images.unsplash.com/photo-1509631179647-0177331693ae?q=80&w=1600&auto=format&fit=crop"
-          alt="Fox Falcon Autumn/Winter Collection 2026 Background"
+          alt="Knightos Autumn/Winter Collection 2026 Background"
           fill
           priority
           sizes="100vw"

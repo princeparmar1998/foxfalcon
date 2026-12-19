@@ -7,14 +7,14 @@ export async function GET(req: Request) {
     const hashedPassword = await bcrypt.hash("admin123", 10);
 
     const admin = await db.user.upsert({
-      where: { email: "admin@foxfalcon.com" },
+      where: { email: "admin@knightos.com" },
       update: {
         password: hashedPassword,
         role: "ADMIN",
       },
       create: {
-        name: "Fox Falcon Admin",
-        email: "admin@foxfalcon.com",
+        name: "Knightos Admin",
+        email: "admin@knightos.com",
         password: hashedPassword,
         role: "ADMIN",
       },
@@ -25,7 +25,7 @@ export async function GET(req: Request) {
       message: "Admin seeded successfully in Neon Postgres!",
       email: admin.email,
       credentials: {
-        email: "admin@foxfalcon.com",
+        email: "admin@knightos.com",
         password: "admin123"
       }
     });

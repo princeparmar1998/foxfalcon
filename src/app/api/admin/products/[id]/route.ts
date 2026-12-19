@@ -74,14 +74,11 @@ export async function PATCH(
     if (name) data.name = name;
     if (description) data.description = description;
     if (price !== undefined) data.price = parseFloat(price);
-    if (inventory !== undefined) data.inventory = parseInt(inventory) || 0;
     if (images !== undefined) {
       data.images = images;
     } else if (image !== undefined) {
       data.images = image ? [image] : [];
     }
-    if (sizes !== undefined) data.sizes = sizes;
-    if (colors !== undefined) data.colors = colors;
     if (isFeatured !== undefined) data.isFeatured = !!isFeatured;
 
     if (categoryName) {
@@ -93,9 +90,69 @@ export async function PATCH(
       data.categoryId = category.id;
     }
 
-    const product = await db.product.update({
-      where: { id: params.id },
-      data,
+    const product = await db.$transaction(async (tx) => {
+      const updated = await tx.product.update({
+        where: { id: params.id },
+        data,
+      });
+
+      if (Array.isArray(colors) && Array.isArray(sizes) && colors.length > 0 && sizes.length > 0) {
+        const colorRecords = await Promise.all(
+          colors.map((colorName: string) =>
+            tx.color.upsert({
+              where: { name: colorName },
+              update: {},
+              create: { name: colorName },
+            })
+          )
+        );
+        const sizeRecords = await Promise.all(
+          sizes.map((sizeName: string) =>
+            tx.size.upsert({
+              where: { name: sizeName },
+              update: {},
+              create: { name: sizeName },
+            })
+          )
+        );
+
+        const totalInv = Math.max(0, parseInt(inventory) || 0);
+        const combos = colorRecords.length * sizeRecords.length;
+        const baseQty = Math.floor(totalInv / combos);
+        let rem = totalInv % combos;
+
+        await tx.stock.deleteMany({ where: { productId: params.id } });
+
+        const stockRows: { productId: string; colorId: string; sizeId: string; quantity: number; restockAlert: number }[] = [];
+        for (const s of sizeRecords) {
+          for (const c of colorRecords) {
+            const qty = baseQty + (rem > 0 ? 1 : 0);
+            if (rem > 0) rem--;
+            stockRows.push({
+              productId: params.id,
+              colorId: c.id,
+              sizeId: s.id,
+              quantity: qty,
+              restockAlert: 5,
+            });
+          }
+        }
+
+        await tx.stock.createMany({ data: stockRows });
+      }
+
+      return tx.product.findUnique({
+        where: { id: updated.id },
+        include: {
+          category: true,
+          stocks: {
+            include: {
+              color: true,
+              size: true,
+            },
+          },
+        },
+      });
     });
 
     return NextResponse.json(product);

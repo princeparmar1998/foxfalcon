@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { ArrowRight, Sparkles, Navigation } from "lucide-react";
 import Link from "next/link";
+import Image from "next/image";
 import { HeroParallax } from "./HeroParallax";
 
 export const Hero = () => {
@@ -20,10 +21,12 @@ export const Hero = () => {
         <div className="space-y-6 max-w-4xl mx-auto">
           {/* Brand Logo Typographical Emblem */}
           <div className="flex justify-center mb-6">
-            <div className="flex items-center gap-3 border border-primary/30 px-6 py-2.5 rounded-full bg-background/50 backdrop-blur-sm">
-              <Navigation className="w-4 h-4 text-primary animate-bounce" />
-              <span className="font-mono text-xs font-black uppercase tracking-[0.3em] text-foreground">
-                FOX FALCON STUDIO
+            <div className="flex items-center gap-3 border border-primary/40 px-6 py-2.5 rounded-full bg-background/70 backdrop-blur-md shadow-lg shadow-primary/10">
+              <div className="w-8 h-8 relative flex items-center justify-center">
+                <Image src="/logo-icon.png?v=11" width={34} height={34} alt="KNIGHTOS Shield Emblem" className="object-contain max-h-8 w-auto drop-shadow-[0_0_10px_rgba(189,79,0,0.6)]" />
+              </div>
+              <span className="font-montserrat font-semibold text-xs uppercase tracking-[0.3em] text-foreground">
+                KNIGHTOS STUDIO
               </span>
             </div>
           </div>

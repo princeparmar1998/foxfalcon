@@ -78,6 +78,39 @@ model VerificationToken {
   @@unique([identifier, token])
 }
 
+model Color {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  hexCode     String?   // e.g., "#000000", "#FFFFFF"
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  stocks      Stock[]
+}
+
+model Size {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  // e.g., "S", "M", "L", "XL", "32", "42"
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  stocks      Stock[]
+}
+
+model Stock {
+  id            String   @id @default(cuid())
+  productId     String
+  colorId       String
+  sizeId        String
+  quantity      Int      @default(0)
+  restockAlert  Int      @default(0) // Alert when stock falls below this
+
+  product       Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  color         Color    @relation(fields: [colorId], references: [id])
+  size          Size     @relation(fields: [sizeId], references: [id])
+
+  @@unique([productId, colorId, sizeId])
+}
+
 model Product {
   id          String   @id @default(cuid())
   name        String
@@ -86,9 +119,6 @@ model Product {
   images      String[]
   categoryId  String
   category    Category @relation(fields: [categoryId], references: [id])
-  inventory   Int      @default(0)
-  sizes       String[]
-  colors      String[]
   isFeatured  Boolean  @default(false)
   orderItems  OrderItem[]
   wishlists   Wishlist[]
@@ -96,6 +126,10 @@ model Product {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   deletedAt   DateTime?
+
+  // Stock relationships - each product has multiple stock entries
+  // each representing a unique color/size combination
+  stocks      Stock[]
 }
 
 model Category {
@@ -113,6 +147,7 @@ model Order {
   items           OrderItem[]
   totalAmount     Decimal     @db.Decimal(10, 2)
   status          OrderStatus @default(PENDING)
+  paymentMethod   String      @default("COD")
   addressId       String
   address         Address     @relation(fields: [addressId], references: [id])
   stripeSessionId String?     @unique
@@ -128,8 +163,6 @@ model OrderItem {
   product   Product @relation(fields: [productId], references: [id])
   quantity  Int
   price     Decimal @db.Decimal(10, 2)
-  size      String?
-  color     String?
 }
 
 model Wishlist {
@@ -175,4 +208,143 @@ model Review {
   updatedAt DateTime @updatedAt
 
   @@unique([userId, productId]) // Limit to one review per product per user
+}
+
+model AiImageTags {
+  id          String   @id @default(cuid())
+  imageUrl    String
+  imageUrls   String[]
+  title       String
+  tags        String[]
+  hashtags    String[]
+  caption     String   @db.Text
+  description String   @db.Text
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model TrendingHashtag {
+  id         String   @id @default(cuid())
+  tag        String   @unique
+  popularity Int      @default(1)
+  category   String   @default("general")
+  createdAt  DateTime @default(now())
+}
+
+model FreelanceProposal {
+  id                String   @id @default(cuid())
+  jobDescription    String   @db.Text
+  clientName        String?
+  budget            String?
+  platform          String?
+  attachments       String[]
+  proposalText      String   @db.Text
+  optimizedProposal String   @db.Text
+  score             Int      @default(0)
+  analysis          Json?    // Stores parsed requirements, client worries, hooks
+  isSuccessful      Boolean  @default(false)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+model FreelanceKnowledge {
+  id          String   @id @default(cuid())
+  title       String
+  content     String   @db.Text
+  category    String   @default("portfolio") // e.g. "proposal_template", "case_study", "niche_experience"
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// ==========================================
+// 3D GARMENT DESIGN STUDIO (ADMIN ONLY)
+// ==========================================
+
+model StudioGarment {
+  id            String          @id @default(cuid())
+  name          String
+  slug          String          @unique
+  gender        String          @default("UNISEX") // MEN, WOMEN, UNISEX
+  category      String          // T-Shirt, Oversized Tee, Hoodie, etc.
+  modelUrl      String          // Path to .glb/.gltf model
+  thumbnailUrl  String?
+  defaultColor  String          @default("#111111")
+  defaultFabric String          @default("cotton-jersey")
+  printZones    Json            // Printable zone definitions (front, back, sleeves)
+  isActive      Boolean         @default(true)
+  projects      StudioProject[]
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+}
+
+model StudioProject {
+  id               String               @id @default(cuid())
+  name             String
+  garmentId        String
+  garment          StudioGarment        @relation(fields: [garmentId], references: [id])
+  garmentColor     String               @default("#111111")
+  fabricType       String               @default("cotton-jersey")
+  materialConfig   Json?
+  lightingConfig   Json?
+  backgroundConfig Json?
+  cameraConfig     Json?
+  animationConfig  Json?
+  thumbnailUrl     String?
+  userId           String?
+  layers           StudioArtworkLayer[]
+  exports          StudioExport[]
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+
+  @@index([garmentId])
+  @@index([updatedAt])
+}
+
+model StudioArtworkAsset {
+  id        String               @id @default(cuid())
+  name      String
+  fileUrl   String
+  mimeType  String
+  width     Int?
+  height    Int?
+  fileSize  Int?
+  layers    StudioArtworkLayer[]
+  createdAt DateTime             @default(now())
+}
+
+model StudioArtworkLayer {
+  id        String             @id @default(cuid())
+  projectId String
+  project   StudioProject      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  assetId   String
+  asset     StudioArtworkAsset @relation(fields: [assetId], references: [id])
+  name      String
+  zone      String             @default("front_chest") // front_chest, full_front, back, upper_back, left_sleeve, right_sleeve
+  x         Float              @default(0)
+  y         Float              @default(0)
+  scale     Float              @default(0.35)
+  rotation  Float              @default(0)
+  opacity   Float              @default(1)
+  flipX     Boolean            @default(false)
+  flipY     Boolean            @default(false)
+  zIndex    Int                @default(0)
+  visible   Boolean            @default(true)
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+
+  @@index([projectId])
+}
+
+model StudioExport {
+  id         String        @id @default(cuid())
+  projectId  String
+  project    StudioProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  type       String        // IMAGE | VIDEO
+  format     String        // png | jpg | webp | webm
+  resolution String        @default("1080p")
+  fileUrl    String
+  status     String        @default("COMPLETED")
+  createdAt  DateTime      @default(now())
+
+  @@index([projectId])
 }

@@ -107,8 +107,7 @@ export default function AdminReviewsPage() {
           </div>
         </Card>
 
-        <Card className="p-6 border-border relative overflow-hidden bg-card/50">
-          <div className="absolute top-0 left-0 w-1 h-full bg-yellow-500" />
+        <Card className="p-6 border-border hover:border-yellow-500/40 relative overflow-hidden bg-card/50 transition-colors">
           <div className="flex justify-between items-start">
             <div className="space-y-1">
               <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Average Rating</span>
@@ -121,8 +120,7 @@ export default function AdminReviewsPage() {
           </div>
         </Card>
 
-        <Card className="p-6 border-border relative overflow-hidden bg-card/50">
-          <div className="absolute top-0 left-0 w-1 h-full bg-green-500" />
+        <Card className="p-6 border-border hover:border-green-500/40 relative overflow-hidden bg-card/50 transition-colors">
           <div className="flex justify-between items-start">
             <div className="space-y-1">
               <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Positive (4-5 ★)</span>
@@ -132,8 +130,7 @@ export default function AdminReviewsPage() {
           </div>
         </Card>
 
-        <Card className="p-6 border-border relative overflow-hidden bg-card/50">
-          <div className="absolute top-0 left-0 w-1 h-full bg-red-500" />
+        <Card className="p-6 border-border hover:border-red-500/40 relative overflow-hidden bg-card/50 transition-colors">
           <div className="flex justify-between items-start">
             <div className="space-y-1">
               <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Negative (1-2 ★)</span>

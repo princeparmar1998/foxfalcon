@@ -69,8 +69,8 @@ export async function sendOrderNotificationEmail(orderId: string) {
     const smtpPort = parseInt(process.env.SMTP_PORT || "587");
     const smtpUser = process.env.SMTP_USER;
     const smtpPass = process.env.SMTP_PASSWORD ? process.env.SMTP_PASSWORD.replace(/\s+/g, "") : undefined;
-    const smtpFrom = process.env.SMTP_FROM || "Fox Falcon <noreply@foxfalcon.com>";
-    const adminEmail = process.env.ADMIN_EMAIL || "admin@foxfalcon.com";
+    const smtpFrom = process.env.SMTP_FROM || "Knightos <noreply@knightos.com>";
+    const adminEmail = process.env.ADMIN_EMAIL || "admin@knightos.com";
 
     const emailSubject = `🚨 New Order Received! Order #${order.id}`;
 
@@ -87,7 +87,7 @@ export async function sendOrderNotificationEmail(orderId: string) {
             <!-- Header -->
             <tr>
               <td style="background: linear-gradient(135deg, #DD6B20 0%, #ED8936 100%); padding: 32px 24px; text-align: center;">
-                <h1 style="color: #FFFFFF; margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.5px; text-transform: uppercase;">Fox Falcon Store</h1>
+                <h1 style="color: #FFFFFF; margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.5px; text-transform: uppercase;">Knightos Store</h1>
                 <p style="color: #FEEBC8; margin: 8px 0 0 0; font-size: 14px; font-weight: 600;">NEW ORDER ALERT</p>
               </td>
             </tr>
@@ -154,7 +154,7 @@ export async function sendOrderNotificationEmail(orderId: string) {
             <tr>
               <td style="background-color: #F7FAFC; padding: 24px; text-align: center; border-top: 1px solid #E2E8F0; font-size: 12px; color: #A0AEC0;">
                 <p style="margin: 0;">This is an automated operational email sent to system administrators.</p>
-                <p style="margin: 4px 0 0 0;">&copy; ${new Date().getFullYear()} Fox Falcon. All rights reserved.</p>
+                <p style="margin: 4px 0 0 0;">&copy; ${new Date().getFullYear()} Knightos. All rights reserved.</p>
               </td>
             </tr>
           </table>
@@ -285,7 +285,7 @@ export async function sendUserOrderStatusEmail(orderId: string, status: string) 
     const smtpPort = parseInt(process.env.SMTP_PORT || "587");
     const smtpUser = process.env.SMTP_USER;
     const smtpPass = process.env.SMTP_PASSWORD ? process.env.SMTP_PASSWORD.replace(/\s+/g, "") : undefined;
-    const smtpFrom = process.env.SMTP_FROM || "Fox Falcon <noreply@foxfalcon.com>";
+    const smtpFrom = process.env.SMTP_FROM || "Knightos <noreply@knightos.com>";
 
     const emailSubject = `🎉 Your Order #${order.id} is now ${status.toLowerCase()}!`;
 
@@ -302,7 +302,7 @@ export async function sendUserOrderStatusEmail(orderId: string, status: string) 
             <!-- Header -->
             <tr>
               <td style="background: linear-gradient(135deg, #DD6B20 0%, #ED8936 100%); padding: 32px 24px; text-align: center;">
-                <h1 style="color: #FFFFFF; margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.5px; text-transform: uppercase;">Fox Falcon Store</h1>
+                <h1 style="color: #FFFFFF; margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.5px; text-transform: uppercase;">Knightos Store</h1>
                 <p style="color: #FEEBC8; margin: 8px 0 0 0; font-size: 14px; font-weight: 600;">ORDER CONFIRMED &amp; PROCESSING</p>
               </td>
             </tr>
@@ -358,7 +358,7 @@ export async function sendUserOrderStatusEmail(orderId: string, status: string) 
             <tr>
               <td style="background-color: #F7FAFC; padding: 24px; text-align: center; border-top: 1px solid #E2E8F0; font-size: 12px; color: #A0AEC0;">
                 <p style="margin: 0;">If you have any questions, please contact our support team.</p>
-                <p style="margin: 4px 0 0 0;">&copy; ${new Date().getFullYear()} Fox Falcon. All rights reserved.</p>
+                <p style="margin: 4px 0 0 0;">&copy; ${new Date().getFullYear()} Knightos. All rights reserved.</p>
               </td>
             </tr>
           </table>

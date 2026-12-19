@@ -32,7 +32,7 @@ export function StoreLocatorBanner() {
           <div>
             <span className="text-[10px] font-black tracking-[0.25em] text-primary block uppercase">LOCATE</span>
             <h3 className="text-2xl md:text-3xl font-black uppercase tracking-tight text-white leading-none mt-1 font-sans">
-              FOX FALCON STORE
+              KNIGHTOS STORE
             </h3>
           </div>
         </div>
@@ -79,7 +79,7 @@ export function MembersBanner() {
             EARN POINTS EVERY TIME YOU PURCHASE!
           </span>
           <h3 className="text-2xl md:text-3xl font-black uppercase tracking-tight text-white leading-none mt-1 font-sans">
-            FOX FALCON MEMBERS
+            KNIGHTOS MEMBERS
           </h3>
           <p className="text-xs text-emerald-100/60 mt-2 font-medium max-w-lg leading-relaxed">
             Register with us to get latest updates, unlock VIP tier rewards, and spend your points on exclusive drops.

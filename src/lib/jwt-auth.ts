@@ -18,6 +18,8 @@ export interface AuthenticatedSession {
  * First checks cookie-based sessions (standard web), then falls back to verifying
  * standard JWT tokens from the Authorization Bearer header (headless/API clients).
  */
+const JWT_SECRET = process.env.NEXTAUTH_SECRET || "fallback-secret-do-not-use-in-production";
+
 export async function getSessionOrJwt(req: Request): Promise<AuthenticatedSession | null> {
   // 1. Try standard cookie-based NextAuth session
   try {
@@ -43,7 +45,7 @@ export async function getSessionOrJwt(req: Request): Promise<AuthenticatedSessio
       const token = authHeader.substring(7).trim();
       const decoded = await decode({
         token,
-        secret: process.env.NEXTAUTH_SECRET!,
+        secret: JWT_SECRET,
       });
 
       if (decoded && decoded.id) {

@@ -13,7 +13,7 @@ export default function CartPage() {
   const { items, removeItem, updateQuantity } = useCart();
 
   const subtotal = items.reduce((acc, item) => acc + item.price * item.quantity, 0);
-  const shipping = subtotal > 100 ? 0 : 10;
+  const shipping = subtotal >= 999 ? 0 : 99;
   const total = subtotal + shipping;
 
   if (items.length === 0) {
@@ -66,23 +66,23 @@ export default function CartPage() {
                           {item.color && <span>Color: <span className="text-primary font-mono">{item.color}</span></span>}
                         </div>
                       </div>
-                      <p className="text-lg font-black text-primary font-mono">₹{item.price.toFixed(2)}</p>
+                      <p className="text-lg font-black text-primary font-mono">₹{item.price.toLocaleString("en-IN")}</p>
                     </div>
 
                     <div className="flex justify-between items-center">
                       <div className="flex items-center border border-border rounded-xl bg-muted/20">
-                        <button 
+                        <button
                           onClick={() => updateQuantity(item.id, Math.max(1, item.quantity - 1))}
-                          className="px-3 py-2 hover:text-primary transition-colors active-scale"
+                          className="px-4 py-3 sm:px-3 sm:py-2 hover:text-primary transition-colors active-scale"
                         >
-                          <Minus className="w-3.5 h-3.5" />
+                          <Minus className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                         </button>
-                        <span className="w-8 text-center text-xs font-black font-mono">{item.quantity}</span>
-                        <button 
+                        <span className="w-10 sm:w-8 text-center text-xs sm:text-[10px] font-black font-mono">{item.quantity}</span>
+                        <button
                           onClick={() => updateQuantity(item.id, item.quantity + 1)}
-                          className="px-3 py-2 hover:text-primary transition-colors active-scale"
+                          className="px-4 py-3 sm:px-3 sm:py-2 hover:text-primary transition-colors active-scale"
                         >
-                          <Plus className="w-3.5 h-3.5" />
+                          <Plus className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                         </button>
                       </div>
                       <Button 
@@ -109,21 +109,21 @@ export default function CartPage() {
             <div className="space-y-4 text-xs font-bold uppercase tracking-wider">
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Subtotal</span>
-                <span className="font-mono text-foreground">₹{subtotal.toFixed(2)}</span>
+                <span className="font-mono text-foreground">₹{subtotal.toLocaleString("en-IN")}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Shipping</span>
-                <span className="font-mono text-foreground">{shipping === 0 ? "FREE" : `₹${shipping.toFixed(2)}`}</span>
+                <span className="font-mono text-foreground">{shipping === 0 ? "FREE" : `₹${shipping.toLocaleString("en-IN")}`}</span>
               </div>
               {shipping > 0 && (
                 <p className="text-[9px] text-primary font-black uppercase tracking-widest leading-relaxed">
-                  * Add ₹{ (100 - subtotal).toFixed(2) } more for FREE shipping
+                  * Add ₹{ (999 - subtotal).toLocaleString("en-IN") } more for FREE shipping
                 </p>
               )}
               <Separator className="bg-border" />
               <div className="flex justify-between text-lg font-black text-foreground">
                 <span>Total</span>
-                <span className="text-primary font-mono">₹{total.toFixed(2)}</span>
+                <span className="text-primary font-mono">₹{total.toLocaleString("en-IN")}</span>
               </div>
             </div>
 
@@ -133,7 +133,7 @@ export default function CartPage() {
               </Link>
             </Button>
             
-            <div className="mt-6 flex items-center justify-center gap-4 grayscale opacity-30">
+            <div className="mt-6 flex items-center justify-center gap-4">
               <Image src="https://upload.wikimedia.org/wikipedia/commons/5/5e/Visa_Inc._logo.svg" alt="Visa" width={40} height={12} />
               <Image src="https://upload.wikimedia.org/wikipedia/commons/2/2a/Mastercard-logo.svg" alt="Mastercard" width={30} height={12} />
               <Image src="https://upload.wikimedia.org/wikipedia/commons/b/b5/PayPal.svg" alt="PayPal" width={60} height={12} />

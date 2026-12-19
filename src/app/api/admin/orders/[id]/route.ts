@@ -24,6 +24,23 @@ export async function PATCH(
       return new NextResponse("Status is required", { status: 400 });
     }
 
+    if (status === "REJECTED") {
+      const existingOrder = await db.order.findUnique({
+        where: { id: params.id },
+        select: { paymentMethod: true, stripeSessionId: true },
+      });
+
+      if (!existingOrder) {
+        return new NextResponse("Order not found", { status: 404 });
+      }
+
+      const method = (existingOrder.paymentMethod || "").toUpperCase();
+      const isPrepaid = Boolean(existingOrder.stripeSessionId) || (method !== "" && method !== "COD");
+      if (!isPrepaid) {
+        return new NextResponse("Only prepaid orders can be marked as rejected", { status: 400 });
+      }
+    }
+
     const order = await db.order.update({
       where: { id: params.id },
       data: { status },

@@ -50,7 +50,7 @@ export default function RegisterPage() {
           
           <div className="text-center space-y-2 mb-8">
             <h1 className="text-3xl font-black tracking-tighter">JOIN THE CRW</h1>
-            <p className="text-muted-foreground text-sm font-medium uppercase tracking-widest">Create a Fox Falcon Profile</p>
+            <p className="text-muted-foreground text-sm font-medium uppercase tracking-widest">Create a Knightos Profile</p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
