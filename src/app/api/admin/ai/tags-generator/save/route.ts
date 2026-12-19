@@ -1,6 +1,35 @@
+import { promises as fs } from "fs";
+import path from "path";
 import { NextResponse } from "next/server";
 import { getSessionOrJwt } from "@/lib/jwt-auth";
 import { db } from "@/lib/db";
+
+async function persistTempImage(url: string): Promise<string> {
+  if (!url || !url.startsWith("/uploads/ai-temp/")) {
+    return url;
+  }
+  try {
+    const filename = url.replace("/uploads/ai-temp/", "");
+    const tempDir = path.join(process.cwd(), "public", "uploads", "ai-temp");
+    const prodDir = path.join(process.cwd(), "public", "uploads", "ai-products");
+    
+    await fs.mkdir(prodDir, { recursive: true });
+    
+    const srcPath = path.join(tempDir, filename);
+    const destPath = path.join(prodDir, filename);
+    
+    try {
+      await fs.access(srcPath);
+      await fs.copyFile(srcPath, destPath);
+      await fs.unlink(srcPath);
+    } catch (_) {}
+    
+    return `/uploads/ai-products/${filename}`;
+  } catch (err) {
+    console.error("Error persisting temp image:", err);
+    return url;
+  }
+}
 
 export async function POST(req: Request) {
   try {
@@ -15,9 +44,12 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Missing required fields: imageUrl and title are mandatory." }, { status: 400 });
     }
 
+    const persistentImageUrl = await persistTempImage(imageUrl);
+
     const savedRecord = await db.aiImageTags.create({
       data: {
-        imageUrl,
+        imageUrl: persistentImageUrl,
+        imageUrls: [persistentImageUrl],
         title,
         tags: tags || [],
         hashtags: hashtags || [],

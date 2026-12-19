@@ -21,48 +21,15 @@ import { cn } from "@/lib/utils";
 
 const STORES = [
   {
-    id: "mumbai-flagship",
-    name: "Mumbai Flagship Store",
-    city: "Mumbai",
-    address: "Colaba Causeway, Near Gateway of India, Mumbai, MH 400001",
-    phone: "+91 22 2284 8899",
-    hours: "11:00 AM - 9:30 PM (Daily)",
-    features: ["Full Collection", "Custom Lab", "Styling Lounge", "Express Pickup"],
-    isFlagship: true,
-    coordinates: { lat: 18.9220, lng: 72.8347 }
-  },
-  {
-    id: "delhi-select",
-    name: "Delhi Concept Store",
-    city: "Delhi",
-    address: "Connaught Place, Inner Circle, New Delhi, DL 110001",
-    phone: "+91 11 4152 4433",
-    hours: "11:00 AM - 9:00 PM (Daily)",
-    features: ["Latest Drops", "Heavyweights Collection", "Fitting Rooms"],
-    isFlagship: false,
-    coordinates: { lat: 28.6304, lng: 77.2177 }
-  },
-  {
-    id: "bangalore-experience",
-    name: "Bangalore Experience Centre",
-    city: "Bangalore",
-    address: "100 Feet Road, Indiranagar, Bengaluru, KA 560038",
-    phone: "+91 80 4115 1122",
+    id: "bhopal-flagship",
+    name: "Bhopal Flagship Outlet",
+    city: "Bhopal",
+    address: "Shop No. GF-02, RRV Regal Mall, In Front of People's University, Near Elegant Business Park, Ayodhya Bypass, Bhopal, MP 462037",
+    phone: "+91 755 490 8899",
     hours: "11:00 AM - 10:00 PM (Daily)",
-    features: ["Full Collection", "Rider Lounge", "Custom Lab", "Tailor Station"],
+    features: ["Full Collection", "Custom Design Lab", "Rider Lounge", "Express Pickup"],
     isFlagship: true,
-    coordinates: { lat: 12.9719, lng: 77.5946 }
-  },
-  {
-    id: "ahmedabad-retail",
-    name: "Ahmedabad Outlet",
-    city: "Ahmedabad",
-    address: "CG Road, Navrangpura, Ahmedabad, GJ 380009",
-    phone: "+91 79 2640 5566",
-    hours: "11:00 AM - 9:00 PM (Daily)",
-    features: ["Core Collection", "Fitting Rooms", "Express Pickup"],
-    isFlagship: false,
-    coordinates: { lat: 23.0225, lng: 72.5714 }
+    coordinates: { lat: 23.2842, lng: 77.4475 }
   }
 ];
 
@@ -107,7 +74,7 @@ export default function StoreLocatorPage() {
         <span className="text-primary text-[10px] font-black uppercase tracking-[0.22em]">Explore Physical Outlets</span>
         <h1 className="text-4xl md:text-5xl font-black tracking-tighter uppercase leading-none">STORE LOCATOR</h1>
         <p className="text-muted-foreground text-sm max-w-md mx-auto">
-          Visit a Fox Falcon physical retail experience center to try premium fabrics, test custom design fits, or access the rider lounge.
+          Visit a Knightos physical retail experience center to try premium fabrics, test custom design fits, or access the rider lounge.
         </p>
       </div>
 

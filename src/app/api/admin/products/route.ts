@@ -17,7 +17,7 @@ export async function GET(req: Request) {
     const showTrash = searchParams.get("trash") === "true";
 
     const products = await db.product.findMany({
-      where: showTrash 
+      where: showTrash
         ? {
             OR: [
               { deletedAt: { not: null } },
@@ -32,6 +32,12 @@ export async function GET(req: Request) {
           },
       include: {
         category: true,
+        stocks: {
+          include: {
+            color: true,
+            size: true,
+          },
+        },
       },
       orderBy: {
         createdAt: "desc",
@@ -54,7 +60,7 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
-    const { name, description, price, categoryName, inventory, image, images, sizes, colors, isFeatured } = body;
+    const { name, description, price, categoryName, inventory, image, images, colors, sizes, isFeatured } = body;
 
     if (!name || !description || !price || !categoryName) {
       return new NextResponse("Missing required fields", { status: 400 });
@@ -67,6 +73,45 @@ export async function POST(req: Request) {
       create: { name: categoryName },
     });
 
+    // Create stock entries for each color/size combination
+    const stockEntries: { colorId: string; sizeId: string; quantity: number; restockAlert: number }[] = [];
+
+    // Ensure colors and sizes exist in master table
+    const colorEntries = await Promise.all(
+      (colors || []).map(async (colorName: string) => {
+        const color = await db.color.upsert({
+          where: { name: colorName },
+          update: {},
+          create: { name: colorName },
+        });
+        return { id: color.id, name: color.name };
+      })
+    );
+
+    const sizeEntries = await Promise.all(
+      (sizes || []).map(async (sizeName: string) => {
+        const size = await db.size.upsert({
+          where: { name: sizeName },
+          update: {},
+          create: { name: sizeName },
+        });
+        return { id: size.id, name: size.name };
+      })
+    );
+
+    // Generate all color/size combinations for stock entries
+    (sizes || []).forEach((sizeName: string) => {
+      (colors || []).forEach((colorName: string) => {
+        stockEntries.push({
+          colorId: colorEntries.find(c => c.name === colorName)?.id || "",
+          sizeId: sizeEntries.find(s => s.name === sizeName)?.id || "",
+          quantity: inventory > 0 && colors.length > 0 && sizes.length > 0 ? Math.floor(parseInt(inventory) / (sizes.length * colors.length)) : 0,
+          restockAlert: 5,
+        });
+      });
+    });
+
+    // Create the product first
     const product = await db.product.create({
       data: {
         name,
@@ -78,10 +123,18 @@ export async function POST(req: Request) {
             ? [image]
             : [],
         categoryId: category.id,
-        inventory: parseInt(inventory) || 0,
-        sizes: sizes || [],
-        colors: colors || [],
         isFeatured: !!isFeatured,
+        stocks: {
+          create: stockEntries,
+        },
+      },
+      include: {
+        stocks: {
+          include: {
+            color: true,
+            size: true,
+          },
+        },
       },
     });
 

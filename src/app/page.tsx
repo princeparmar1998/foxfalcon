@@ -1,5 +1,6 @@
 import { ForumStyleHero } from "@/components/ForumStyleHero";
 import { NewDropsCarousel } from "@/components/NewDropsCarousel";
+import { FitPlayground } from "@/components/FitPlayground";
 import { KnightosCinematicIntro } from "@/components/KnightosCinematicIntro";
 import { ArrowUpRight, ChevronRight } from "lucide-react";
 import Link from "next/link";
@@ -56,54 +57,9 @@ export default async function Home() {
         <NewDropsCarousel />
       </ScrollReveal>
 
-      {/* 3. Winter Collection Editorial Banner */}
+      {/* 3. Streetwear Fit Playground */}
       <ScrollReveal delay={0.2} direction="up">
-        <section className="w-full px-3 md:px-5 lg:px-6 my-1 md:my-2">
-          <div className="w-full">
-            <div className="relative w-full rounded-[24px] md:rounded-[36px] overflow-hidden aspect-[16/9] md:aspect-[21/9] lg:aspect-[24/9] bg-neutral-900 shadow-xl group select-none">
-
-              <Image
-                src="/bluorng/winter_lineup.jpg"
-                alt="Knightos Men's Winter Collection 2026 Lineup"
-                fill
-                className="object-cover object-center brightness-[0.88] img-zoom"
-                sizes="100vw"
-              />
-              {/* layered gradients */}
-              <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/20" />
-              <div className="absolute inset-0 bg-gradient-to-r from-black/25 via-transparent to-transparent" />
-
-              <div className="absolute inset-x-0 bottom-10 md:bottom-16 flex flex-col items-center justify-center text-center gap-2.5 z-10 px-4">
-                <span className="pill-badge bg-primary/80 text-white backdrop-blur-md border border-white/15">
-                  <span className="w-1.5 h-1.5 rounded-full bg-white blink-dot" />
-                  Autumn / Winter 2026
-                </span>
-                <h2 className="shine-text font-montserrat font-black text-2xl sm:text-3xl md:text-5xl uppercase tracking-tighter drop-shadow-lg">
-                  WINTER COLLECTION
-                </h2>
-                <span className="text-white/75 text-[10px] md:text-xs font-semibold uppercase tracking-[0.22em]">
-                  Premium Men&apos;s Streetwear
-                </span>
-                <Link
-                  href="/shop"
-                  className="group/cta inline-flex items-center gap-2 mt-2 px-5 py-2 rounded-full bg-white/12 hover:bg-white/22 backdrop-blur-md border border-white/22 text-white text-xs font-bold tracking-widest uppercase transition-all duration-300 hover:scale-105 active:scale-95 shadow-lg"
-                >
-                  SHOP NOW
-                  <ChevronRight className="w-3.5 h-3.5 transition-transform duration-300 group-hover/cta:translate-x-1" />
-                </Link>
-              </div>
-
-              {/* Slide dots */}
-              <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-2 z-10">
-                <span className="w-8 h-1.5 bg-white rounded-full" />
-                <span className="w-1.5 h-1.5 bg-white/45 rounded-full" />
-                <span className="w-1.5 h-1.5 bg-white/45 rounded-full" />
-                <span className="w-1.5 h-1.5 bg-white/45 rounded-full" />
-              </div>
-
-            </div>
-          </div>
-        </section>
+        <FitPlayground />
       </ScrollReveal>
 
       {/* 4. Curated Silhouettes grid */}
@@ -119,9 +75,9 @@ export default async function Home() {
                   </span>
                 </div>
                 <h2 className="text-xl md:text-2xl font-bold tracking-tight text-foreground font-sans mt-0.5">
-                  Premium Silhouettes
+                  Curated Silhouettes
                 </h2>
-                <p className="text-xs text-muted-foreground mt-0.5">Oversized, Boxy, and Baggy fits crafted from Heavyweight Waffle & French Terry.</p>
+                <p className="text-xs text-muted-foreground mt-0.5">Premium cotton with relaxed fits for everyday comfort.</p>
               </div>
               <Link
                 href="/collections"
@@ -138,26 +94,26 @@ export default async function Home() {
                   {
                     href: "/shop?category=t-shirts",
                     src: "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?q=80&w=800&auto=format&fit=crop",
-                    alt: "Men's Boxy Fit & Drop Shoulder Streetwear Tees",
-                    tag: "French Terry",
-                    title: "Boxy & Drop Shoulder",
-                    cta: "Shop Tees"
+                    alt: "Men's Oversized Streetwear Tees",
+                    tag: "Premium Cotton",
+                    title: "Oversized Tees",
+                    cta: "Shop Men's Tees"
                   },
                   {
                     href: "/shop?category=hoodies",
                     src: "https://images.unsplash.com/photo-1556821840-3a63f95609a7?q=80&w=800&auto=format&fit=crop",
-                    alt: "Men's Heavyweight Waffle & Oversized Hoodies",
-                    tag: "Waffle Knit",
-                    title: "Waffle & Oversized",
-                    cta: "Shop Hoodies"
+                    alt: "Men's Heavyweight Fleece Hoodies",
+                    tag: "Warm & Comfy",
+                    title: "Heavyweight Hoodies",
+                    cta: "Shop Men's Hoodies"
                   },
                   {
-                    href: "/shop?category=bottoms",
-                    src: "https://images.unsplash.com/photo-1541099649105-f69ad21f3246?q=80&w=800&auto=format&fit=crop",
-                    alt: "Men's Baggy Jeans & Straight Fit Pants",
-                    tag: "Premium Denim",
-                    title: "Baggy & Straight Fit",
-                    cta: "Shop Bottoms"
+                    href: "/custom-design",
+                    src: "https://images.unsplash.com/photo-1551028719-00167b16eac5?q=80&w=800&auto=format&fit=crop",
+                    alt: "Creator Lab Custom Apparel",
+                    tag: "Creator Lab",
+                    title: "Custom Blanks",
+                    cta: "Design Your Own"
                   }
                 ].map((item) => (
                   <ProductCard
@@ -345,13 +301,13 @@ export default async function Home() {
               </span>
             </div>
 
-            <div className="flex wrap items-center justify-center gap-4 text-xs font-semibold text-muted-foreground">
-              <span className="text-foreground">Popular:</span>
+            <div className="flex flex-wrap items-center justify-center gap-4 text-xs font-semibold text-muted-foreground">
+              <span className="text-foreground">Popular searches:</span>
               {[
-                { href: "/shop?category=t-shirts", label: "Baggy Jeans" },
-                { href: "/shop?category=hoodies", label: "Oversized Raglan" },
-                { href: "/collections", label: "Straight Fit with Baggy" },
-                { href: "/shop?category=t-shirts", label: "Boxy Drop Shoulder" },
+                { href: "/shop?category=t-shirts", label: "Men's Oversized Tees" },
+                { href: "/shop?category=hoodies", label: "Heavyweight Hoodies" },
+                { href: "/collections", label: "Autumn/Winter Drops" },
+                { href: "/custom-design", label: "Custom Men's Blanks" },
               ].map((link, i, arr) => (
                 <span key={link.href} className="flex items-center gap-4">
                   <Link href={link.href} className="hover:text-foreground transition-colors">

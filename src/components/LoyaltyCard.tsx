@@ -129,8 +129,8 @@ export function LoyaltyCard({ className }: LoyaltyCardProps) {
               
               <div className="flex justify-between items-end opacity-20">
                 <span className="text-[6px] font-mono text-muted-foreground/60 tracking-wider">REF // 1-0-VIP</span>
-                <span className="font-sans font-black tracking-[0.18em] text-[9px] text-foreground uppercase select-none">
-                  FOX <span className="text-primary">FALCON</span>
+                <span className="font-montserrat font-semibold tracking-[0.18em] text-[9px] text-foreground uppercase select-none">
+                  KNIGHTOS
                 </span>
               </div>
             </motion.div>
@@ -337,7 +337,7 @@ export function LoyaltyCard({ className }: LoyaltyCardProps) {
             <div className="flex justify-between items-start z-10">
               <div className="flex flex-col">
                 <span className="text-[7px] font-mono text-muted-foreground/80 uppercase tracking-widest">VIP PASS // CYCLE 0{currentCycle}</span>
-                <span className="text-xs font-black tracking-wide text-foreground uppercase mt-1">{session.user?.name || "FOX MEMBER"}</span>
+                <span className="text-xs font-black tracking-wide text-foreground uppercase mt-1">{session.user?.name || "KNIGHT MEMBER"}</span>
               </div>
               <Award className={cn("w-4.5 h-4.5 transition-colors", isRewardReady ? "text-primary animate-pulse" : "text-muted-foreground/45")} />
             </div>
@@ -386,13 +386,13 @@ export function LoyaltyCard({ className }: LoyaltyCardProps) {
             {/* Card bottom details */}
             <div className="flex justify-between items-end z-10">
               <div className="flex flex-col">
-                <span className="text-[6px] font-mono text-muted-foreground/60 tracking-wider">REF // {currentCycle}-{stamps}-VIP</span>
+                <span className="text-[6px] font-mono text-muted-foreground/80 tracking-wider">REF // {currentCycle}-{stamps}-VIP</span>
                 <span className="text-[7px] font-black text-primary uppercase tracking-widest mt-0.5">
                   {isRewardReady ? "PRIVILEGE ACTIVE" : "PROGRESSING"}
                 </span>
               </div>
-              <span className="font-sans font-black tracking-[0.18em] text-[9px] text-foreground uppercase select-none">
-                FOX <span className="text-primary">FALCON</span>
+              <span className="font-montserrat font-semibold tracking-[0.18em] text-[9px] text-foreground uppercase select-none">
+                KNIGHTOS
               </span>
             </div>
           </motion.div>

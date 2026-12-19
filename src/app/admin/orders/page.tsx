@@ -8,7 +8,6 @@ import {
   Truck,
   CheckCircle2,
   XCircle,
-  Clock,
   Loader2,
   Package,
   MapPin,
@@ -228,6 +227,8 @@ export default function AdminOrdersPage() {
                     minute: "2-digit",
                   });
 
+                  const isPrepaid = Boolean(order.stripeSessionId) || ((order.paymentMethod || "").toUpperCase() !== "" && (order.paymentMethod || "").toUpperCase() !== "COD");
+
                   return (
                     <TableRow key={order.id} className="border-border hover:bg-muted/50 transition-colors group">
                       <TableCell className="w-[50px]">
@@ -249,7 +250,12 @@ export default function AdminOrdersPage() {
                         <div className="text-xs text-muted-foreground">{order.user?.email}</div>
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground">{orderDate}</TableCell>
-                      <TableCell className="font-black text-primary">${parseFloat(order.totalAmount).toFixed(2)}</TableCell>
+                      <TableCell>
+                        <div className="font-black text-primary">${parseFloat(order.totalAmount).toFixed(2)}</div>
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                          {isPrepaid ? `Prepaid (${order.paymentMethod || "ONLINE"})` : "COD"}
+                        </div>
+                      </TableCell>
                       <TableCell>
                         <Badge
                           variant="outline"
@@ -286,18 +292,14 @@ export default function AdminOrdersPage() {
                               <Eye className="w-4 h-4 mr-2" /> View Details
                             </DropdownMenuItem>
                             <div className="h-px bg-muted my-1" />
-                            <DropdownMenuItem onClick={() => handleUpdateStatus(order.id, 'PENDING')} className="font-bold cursor-pointer">
-                              <Clock className="w-4 h-4 mr-2 text-yellow-500" /> Mark as Pending
-                            </DropdownMenuItem>
                             <DropdownMenuItem onClick={() => handleUpdateStatus(order.id, 'PROCESSING')} className="font-bold cursor-pointer">
                               <Package className="w-4 h-4 mr-2 text-primary" /> Mark as Processing
                             </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => handleUpdateStatus(order.id, 'COMPLETED')} className="font-bold cursor-pointer">
-                              <CheckCircle2 className="w-4 h-4 mr-2 text-green-500" /> Mark as Complete
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => handleUpdateStatus(order.id, 'REJECTED')} className="font-bold text-destructive cursor-pointer">
-                              <XCircle className="w-4 h-4 mr-2 text-red-500" /> Mark as Rejected
-                            </DropdownMenuItem>
+                            {isPrepaid && (
+                              <DropdownMenuItem onClick={() => handleUpdateStatus(order.id, 'REJECTED')} className="font-bold text-destructive cursor-pointer">
+                                <XCircle className="w-4 h-4 mr-2 text-red-500" /> Mark as Rejected
+                              </DropdownMenuItem>
+                            )}
                             <div className="h-px bg-muted my-1" />
                             <DropdownMenuItem onClick={() => handleUpdateStatus(order.id, 'SHIPPED')} className="font-bold cursor-pointer text-xs opacity-70">
                               <Truck className="w-3.5 h-3.5 mr-2" /> (Legacy) Ship Order

@@ -27,7 +27,7 @@ export class MemoryEngine {
       {
         id: "1",
         category: "Brand Guidelines",
-        content: "Fox Falcon stands for Premium Luxury Streetwear. Aesthetics: Sleek dark theme, high contrast typography, drop shoulders, heavy fabrics (380+ GSM French Terry).",
+        content: "Knightos stands for Premium Luxury Streetwear. Aesthetics: Sleek dark theme, high contrast typography, drop shoulders, heavy fabrics (380+ GSM French Terry).",
         tags: ["luxury", "philosophy", "fabric"],
         createdAt: new Date().toISOString()
       },

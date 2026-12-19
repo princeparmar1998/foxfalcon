@@ -54,6 +54,9 @@ export async function GET(req: Request) {
     const totalCustomers = await db.user.count({
       where: { role: "USER" },
     });
+
+    // Products in stock (using Stock table since Product has no inventory field)
+    const outOfStockStock = await db.stock.count({ where: { quantity: 0 } });
     const currentCustomers = await db.user.count({
       where: { role: "USER", createdAt: { gte: thirtyDaysAgo } },
     });
@@ -61,9 +64,9 @@ export async function GET(req: Request) {
       where: { role: "USER", createdAt: { gte: sixtyDaysAgo, lt: thirtyDaysAgo } },
     });
 
-    // Products in stock
+    // Total products
     const totalProducts = await db.product.count();
-    const outOfStock = await db.product.count({ where: { inventory: 0 } });
+    const outOfStock = outOfStockStock;
 
     // Calculate percentage changes
     const calcChange = (current: number, previous: number) => {

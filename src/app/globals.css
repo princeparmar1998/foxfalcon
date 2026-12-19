@@ -42,24 +42,24 @@
   }
 
   .dark {
-    --background: 215 59% 8%; /* Deep Navy #08111F */
+    --background: 220 20% 12%; /* Lighter dark #1E293B for better readability */
     --foreground: 40 24% 96%; /* Text Primary #F8F5EF */
-    --card: 216 41% 15%; /* Card Surface #162235 */
+    --card: 220 20% 16%; /* Lighter card #334155 */
     --card-foreground: 40 24% 96%;
-    --popover: 216 41% 15%;
+    --popover: 220 20% 16%;
     --popover-foreground: 40 24% 96%;
     --primary: 25 100% 50%; /* Burnt Orange #FF6A00 */
-    --primary-foreground: 215 59% 8%;
-    --secondary: 216 47% 12%; /* Secondary Surface #101B2D */
+    --primary-foreground: 220 20% 12%;
+    --secondary: 220 20% 20%; /* Lighter secondary #475569 */
     --secondary-foreground: 40 24% 96%;
-    --muted: 219 19% 82%; /* Text Secondary #C7CDD8 */
-    --muted-foreground: 219 10% 50%;
+    --muted: 215 20% 65%; /* Lighter text secondary #94A3B8 */
+    --muted-foreground: 215 15% 60%; /* Higher contrast #CBD5E1 */
     --accent: 25 100% 50%;
-    --accent-foreground: 215 59% 8%;
+    --accent-foreground: 220 20% 12%;
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 100%;
-    --border: 216 30% 18%;
-    --input: 216 30% 18%;
+    --border: 220 20% 25%; /* Lighter border #475569 */
+    --input: 220 20% 25%;
     --ring: 25 100% 50%;
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
     --shadow-default: 0 2px 8px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.3);
@@ -77,12 +77,12 @@
 
   body {
     @apply bg-background text-foreground antialiased;
-    font-family: var(--font-archivo), sans-serif;
+    font-family: var(--font-montserrat), var(--font-archivo), sans-serif;
     transition: background-color 0.4s cubic-bezier(0.4, 0, 0.2, 1), color 0.4s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.4s cubic-bezier(0.4, 0, 0.2, 1);
   }
 
   h1, h2, h3, h4, h5, h6 {
-    font-family: 'Relona', var(--font-cormorant), serif;
+    font-family: var(--font-montserrat), var(--font-archivo), sans-serif;
   }
 }
 
@@ -98,4 +98,94 @@
 }
 .rotate-y-180 {
   transform: rotateY(180deg);
+}
+
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/* Hero & Brand Text Shimmer / Shining Hover Effect */
+@keyframes text-shine-sweep {
+  0% {
+    background-position: 200% center;
+  }
+  100% {
+    background-position: -200% center;
+  }
+}
+
+.shine-text {
+  background: linear-gradient(
+    110deg,
+    #ffffff 0%,
+    #ffffff 35%,
+    #67e8f9 48%,
+    #ffffff 52%,
+    #ffffff 65%,
+    #38bdf8 78%,
+    #ffffff 100%
+  );
+  background-size: 250% auto;
+  color: #ffffff;
+  -webkit-background-clip: text;
+  background-clip: text;
+  transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  display: inline-block;
+  cursor: pointer;
+}
+
+.shine-text:hover,
+.group:hover .shine-text {
+  animation: text-shine-sweep 2.2s linear infinite;
+  color: transparent !important;
+  filter: drop-shadow(0 0 25px rgba(56, 189, 248, 0.85)) drop-shadow(0 0 45px rgba(255, 255, 255, 0.6));
+  transform: scale(1.02);
+}
+
+/* Enhanced Image Zoom Effect */
+.img-zoom {
+  transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.group:hover .img-zoom {
+  transform: scale(1.08);
+}
+
+/* Smooth Scroll Behavior */
+html {
+  scroll-behavior: smooth;
+}
+
+/* Glass Card Effect */
+.glass-card {
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+/* Blink Dot Animation */
+@keyframes blink {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+
+.blink-dot {
+  animation: blink 2s ease-in-out infinite;
+}
+
+/* Pill Badge Animation */
+.pill-badge {
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.pill-badge:hover {
+  transform: scale(1.05);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 }

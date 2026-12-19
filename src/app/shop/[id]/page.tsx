@@ -13,12 +13,12 @@ export async function generateMetadata({ params }: ProductDetailPageProps): Prom
 
   if (!product || product.deletedAt || product.name.startsWith("[DELETED]")) {
     return {
-      title: "Product Not Found | Fox Falcon",
+      title: "Product Not Found | Knightos",
     };
   }
 
-  const title = `${product.name} | Premium Heavyweight Streetwear | Fox Falcon`;
-  const description = `${product.description.slice(0, 155)}... Shop luxury heavy-GSM oversized graphic tees and utility wear at Fox Falcon.`;
+  const title = `${product.name} | Premium Heavyweight Streetwear | Knightos`;
+  const description = `${product.description.slice(0, 155)}... Shop luxury heavy-GSM oversized graphic tees and utility wear at Knightos.`;
   const mainImage = product.images?.[0] || "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?q=80&w=800&auto=format&fit=crop";
   const categoryName = product.category?.name || "streetwear";
 
@@ -27,11 +27,11 @@ export async function generateMetadata({ params }: ProductDetailPageProps): Prom
     description,
     keywords: [
       product.name,
-      `${product.name} Fox Falcon`,
-      `${product.name} Foc Falcon`,
+      `${product.name} Knightos`,
+      `${product.name} Luxury Streetwear`,
       categoryName,
       `${categoryName} clothing`,
-      "Fox Falcon custom",
+      "Knightos custom",
       "buy streetwear India"
     ],
     openGraph: {
@@ -139,7 +139,7 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
       "availability": product.inventory > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
       "seller": {
         "@type": "Organization",
-        "name": "Fox Falcon",
+        "name": "Knightos",
       },
     },
     ...(reviews.length > 0 && {

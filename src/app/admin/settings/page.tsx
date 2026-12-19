@@ -40,7 +40,7 @@ export default function AdminSettingsPage() {
             <div className="space-y-5 max-w-md">
               <div className="space-y-1">
                 <Label>Store Name</Label>
-                <Input defaultValue="Fox Falcon" className="bg-muted/30 border-border" />
+                <Input defaultValue="Knightos" className="bg-muted/30 border-border" />
               </div>
               <div className="space-y-1">
                 <Label>Store URL</Label>
@@ -48,7 +48,7 @@ export default function AdminSettingsPage() {
               </div>
               <div className="space-y-1">
                 <Label>Support Email</Label>
-                <Input defaultValue="support@foxfalcon.com" className="bg-muted/30 border-border" />
+                <Input defaultValue="support@knightos.com" className="bg-muted/30 border-border" />
               </div>
               <Button className="bg-primary hover:bg-primary/90 font-bold gap-2 h-11 px-6 active-scale">
                 <Save className="w-4 h-4" /> Save Changes

@@ -71,6 +71,7 @@ export default function TrackOrderPage() {
       });
       showToast.success(`Order status updated to: ${liveStatus}`);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [liveStatus]);
 
   const handleSearch = (e: React.FormEvent) => {

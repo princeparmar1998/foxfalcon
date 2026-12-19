@@ -230,7 +230,7 @@ export async function POST(req: Request) {
     // ----------------------------------------------------
     // LIVE GOOGLE GEMINI GENERATION
     // ----------------------------------------------------
-    const prompt = `You are the Fox Falcon Master HR AI of the Fox Falcon AI Operating System.
+    const prompt = `You are the Knightos Master HR AI of the Knightos AI Operating System.
 Your job is to take a CEO's streetwear collection instruction and execute it across 9 specialized AI departments.
 
 CEO Instruction: "${instruction}"
@@ -342,7 +342,7 @@ Do not wrap it in markdown code blocks (like \`\`\`json), just output the raw JS
             assistantName: "Pooja",
             assistantRole: "Aesthetic Visual Director",
             assistantAvatar: "👩&zwj;💻",
-            deliverables: `Captions: 'FALCON REBORN. Premium streetwear built from the ground up.' Hashtags: #streetwear #oversized #luxury #hoodie #foxfalcon`
+            deliverables: `Captions: 'FALCON REBORN. Premium streetwear built from the ground up.' Hashtags: #streetwear #oversized #luxury #hoodie #knightos`
           },
           ads: {
             assistantName: "Rohan",
@@ -385,7 +385,7 @@ Do not wrap it in markdown code blocks (like \`\`\`json), just output the raw JS
       logs: [
         "[SYSTEM] Parsing CEO objective...",
         `[HR AI] All core variables verified: Fabric (${fabricWeight}), Qty (${quantityVal}), Price (${priceVal}), Target ROAS (${roasVal}).`,
-        "[HR AI] Initiating Fox Falcon AI Department workflow...",
+        "[HR AI] Initiating Knightos AI Department workflow...",
         `[1/9] Product Research AI: Generating color palettes & competitor validation... SUCCESS`,
         `[2/9] Design Director AI: Generating collection silhouettes and fabric cuts... SUCCESS`,
         `[3/9] Brand Identity AI: Establishing brand story and collection naming... SUCCESS`,

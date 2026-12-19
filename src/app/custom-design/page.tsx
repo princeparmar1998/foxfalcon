@@ -66,6 +66,7 @@ export default function CustomDesignPage() {
 
     cart.addItem({
       id: `custom-${tshirtColor}-${selectedSize}`,
+      productId: `custom-${tshirtColor}-${selectedSize}`,
       name: `Custom Streetwear Tee (${tshirtColor.toUpperCase()})`,
       price: 999.00,
       image: selectedImage,

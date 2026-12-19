@@ -71,8 +71,9 @@ const config: Config = {
         glowDark: "0 0 25px rgba(255, 106, 0, 0.15)",
       },
       fontFamily: {
-        sans: ["var(--font-archivo)", "Inter", "sans-serif"],
+        sans: ["var(--font-montserrat)", "var(--font-archivo)", "Inter", "sans-serif"],
         serif: ["Relona", "var(--font-cormorant)", "serif"],
+        montserrat: ["var(--font-montserrat)", "sans-serif"],
       },
       keyframes: {
         "accordion-down": {

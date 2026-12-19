@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Creator Lab — Custom Streetwear | Fox Falcon",
+  title: "Creator Lab — Custom Streetwear | Knightos",
   description: "Design your own custom T-shirt. Upload transparent artwork assets to preview graphic placements on premium heavy-GSM blanks in our Creator Lab.",
 };
 

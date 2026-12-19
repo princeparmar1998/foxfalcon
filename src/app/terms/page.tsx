@@ -5,8 +5,8 @@ import { Card } from "@/components/ui/card";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Terms of Service | Fox Falcon",
-  description: "Review the Fox Falcon terms of service governing user accounts, dynamic print customization, simulated purchases, and our rewards system.",
+  title: "Terms of Service | Knightos",
+  description: "Review the Knightos terms of service governing user accounts, dynamic print customization, simulated purchases, and our rewards system.",
 };
 
 export default function TermsPage() {
@@ -43,7 +43,7 @@ export default function TermsPage() {
             1. Agreement to Terms
           </h3>
           <p className="text-sm text-muted-foreground leading-relaxed">
-            By accessing or using the Fox Falcon store website, mobile application, or any other digital platform (collectively, the "Services"), you agree to be bound by these Terms of Service. If you do not agree to all of these terms, do not access or use the Services.
+            By accessing or using the Knightos store website, mobile application, or any other digital platform (collectively, the "Services"), you agree to be bound by these Terms of Service. If you do not agree to all of these terms, do not access or use the Services.
           </p>
         </div>
 
@@ -63,7 +63,7 @@ export default function TermsPage() {
             3. Creator Studio & Custom Printing
           </h3>
           <p className="text-sm text-muted-foreground leading-relaxed">
-            By uploading custom designs or graphics to our Creator Studio, you grant Fox Falcon a non-exclusive, royalty-free, worldwide license to host, store, and print those assets solely for the purpose of fulfilling your customized apparel orders. You warrant that you own or have the necessary intellectual property rights for any content you upload, and that it does not violate any third-party copyrights or trademarks.
+            By uploading custom designs or graphics to our Creator Studio, you grant Knightos a non-exclusive, royalty-free, worldwide license to host, store, and print those assets solely for the purpose of fulfilling your customized apparel orders. You warrant that you own or have the necessary intellectual property rights for any content you upload, and that it does not violate any third-party copyrights or trademarks.
           </p>
         </div>
 
@@ -83,7 +83,7 @@ export default function TermsPage() {
             5. Loyalty Stamp System
           </h3>
           <p className="text-sm text-muted-foreground leading-relaxed">
-            Fox Falcon operates a digital stamp and reward program. Stamps are collected upon successful delivery of qualifying purchases. Rewards have no cash redemption value, are non-transferable, and may be modified or terminated under program policies at any time without prior notice.
+            Knightos operates a digital stamp and reward program. Stamps are collected upon successful delivery of qualifying purchases. Rewards have no cash redemption value, are non-transferable, and may be modified or terminated under program policies at any time without prior notice.
           </p>
         </div>
 
@@ -93,7 +93,7 @@ export default function TermsPage() {
             6. Limitation of Liability
           </h3>
           <p className="text-sm text-muted-foreground leading-relaxed">
-            In no event shall Fox Falcon, nor its directors, employees, or developers (including Prince Parmar), be liable for any indirect, incidental, special, consequential, or punitive damages arising out of your access to or use of the website or customized apparel products.
+            In no event shall Knightos, nor its directors, employees, or developers (including Prince Parmar), be liable for any indirect, incidental, special, consequential, or punitive damages arising out of your access to or use of the website or customized apparel products.
           </p>
         </div>
 

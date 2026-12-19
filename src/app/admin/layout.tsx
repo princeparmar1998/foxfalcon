@@ -11,15 +11,21 @@ import {
   Settings,
   Menu,
   ChevronRight,
+  ChevronDown,
   MessageSquare,
-  Cpu
+  Cpu,
+  Layers,
+  Palette,
+  Ruler,
+  Box
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 const sidebarLinks = [
   { name: "Dashboard", href: "/admin", icon: LayoutDashboard },
+  { name: "3D Studio", href: "/admin/studio", icon: Box },
   { name: "Products", href: "/admin/products", icon: Package },
   { name: "Orders", href: "/admin/orders", icon: ShoppingBag },
   { name: "Customers", href: "/admin/customers", icon: Users },
@@ -29,6 +35,11 @@ const sidebarLinks = [
   { name: "Settings", href: "/admin/settings", icon: Settings },
 ];
 
+const masterSubLinks = [
+  { name: "Sizes", href: "/admin/sizes", icon: Ruler },
+  { name: "Colors", href: "/admin/colors", icon: Palette },
+];
+
 export default function AdminLayout({
   children,
 }: {
@@ -36,6 +47,14 @@ export default function AdminLayout({
 }) {
   const pathname = usePathname();
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const isMasterActive = masterSubLinks.some((sub) => pathname.startsWith(sub.href));
+  const [isMasterOpen, setIsMasterOpen] = useState(isMasterActive);
+
+  useEffect(() => {
+    if (isMasterActive) {
+      setIsMasterOpen(true);
+    }
+  }, [isMasterActive]);
 
   return (
     <div className="flex min-h-screen bg-background pt-16">
@@ -56,7 +75,7 @@ export default function AdminLayout({
             </Button>
           </div>
 
-          <nav className="space-y-2 flex-grow">
+          <nav className="space-y-2 flex-grow overflow-y-auto">
             {sidebarLinks.map((link) => (
               <Link
                 key={link.href}
@@ -68,13 +87,69 @@ export default function AdminLayout({
                     : "hover:bg-muted text-muted-foreground hover:text-foreground"
                 )}
               >
-                <link.icon className="w-5 h-5" />
+                <link.icon className="w-5 h-5 shrink-0" />
                 {isSidebarOpen && <span className="font-medium">{link.name}</span>}
                 {pathname === link.href && !isSidebarOpen && (
                   <div className="absolute right-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-primary rounded-l-full" />
                 )}
               </Link>
             ))}
+
+            {/* Master Module with Size & Color Submodules */}
+            <div className="space-y-1">
+              <button
+                type="button"
+                onClick={() => {
+                  if (!isSidebarOpen) {
+                    setIsSidebarOpen(true);
+                    setIsMasterOpen(true);
+                  } else {
+                    setIsMasterOpen((prev) => !prev);
+                  }
+                }}
+                className={cn(
+                  "w-full flex items-center justify-between px-3 py-2 rounded-lg transition-all relative",
+                  isMasterActive
+                    ? "bg-primary/10 text-primary font-semibold"
+                    : "hover:bg-muted text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <span className="flex items-center gap-3">
+                  <Layers className="w-5 h-5 shrink-0" />
+                  {isSidebarOpen && <span className="font-medium">Master</span>}
+                </span>
+                {isSidebarOpen && (
+                  isMasterOpen ? (
+                    <ChevronDown className="w-4 h-4 shrink-0" />
+                  ) : (
+                    <ChevronRight className="w-4 h-4 shrink-0" />
+                  )
+                )}
+                {isMasterActive && !isSidebarOpen && (
+                  <div className="absolute right-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-primary rounded-l-full" />
+                )}
+              </button>
+
+              {isSidebarOpen && isMasterOpen && (
+                <div className="ml-4 pl-3 border-l border-border space-y-1">
+                  {masterSubLinks.map((sub) => (
+                    <Link
+                      key={sub.href}
+                      href={sub.href}
+                      className={cn(
+                        "flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all",
+                        pathname === sub.href
+                          ? "bg-primary text-primary-foreground font-semibold"
+                          : "hover:bg-muted text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      <sub.icon className="w-4 h-4 shrink-0" />
+                      <span>{sub.name}</span>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
           </nav>
 
           <div className="pt-4 border-t border-border px-2">

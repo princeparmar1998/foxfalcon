@@ -11,7 +11,7 @@ export async function POST(req: Request) {
       return new NextResponse("Unauthorized", { status: 401 });
     }
 
-    const { items, addressId, paymentMethod, cardDetails, applyLoyaltyDiscount } = await req.json();
+    const { items, addressId, paymentMethod, upiTransactionId, applyLoyaltyDiscount } = await req.json();
 
     if (!items || items.length === 0) {
       return new NextResponse("No items in cart", { status: 400 });
@@ -45,7 +45,7 @@ export async function POST(req: Request) {
     }
 
     // Set order status based on payment type
-    // COD starts as PENDING, CARD (since dummy payment is mock-completed successfully) starts as PROCESSING
+    // COD starts as PENDING, UPI_QR and RAZORPAY start as PROCESSING
     const initialStatus = paymentMethod === "COD" ? "PENDING" : "PROCESSING";
 
     // Calculate loyalty reward discount on the server side to prevent client spoofing
@@ -75,13 +75,12 @@ export async function POST(req: Request) {
         addressId: addressId,
         totalAmount: totalAmount,
         status: initialStatus,
+        paymentMethod: paymentMethod || "COD",
         items: {
           create: verifiedItems.map((item: any) => ({
             productId: item.dbId,
             quantity: item.quantity,
             price: item.price,
-            size: item.size || null,
-            color: item.color || null,
           })),
         },
       },
