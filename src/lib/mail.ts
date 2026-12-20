@@ -41,10 +41,7 @@ export async function sendOrderNotificationEmail(orderId: string) {
       const productName = item.product?.name || "Custom Designer Item";
       const itemPrice = parseFloat(item.price.toString()).toFixed(2);
       const itemTotal = (parseFloat(item.price.toString()) * item.quantity).toFixed(2);
-      const options = [];
-      if (item.size) options.push(`Size: ${item.size}`);
-      if (item.color) options.push(`Color: ${item.color}`);
-      const optionsText = options.length > 0 ? `<br/><span style="font-size: 12px; color: #718096;">(${options.join(", ")})</span>` : "";
+      const optionsText = "";
 
       itemsHtml += `
         <tr>
@@ -257,10 +254,7 @@ export async function sendUserOrderStatusEmail(orderId: string, status: string) 
       const productName = item.product?.name || "Custom Designer Item";
       const itemPrice = parseFloat(item.price.toString()).toFixed(2);
       const itemTotal = (parseFloat(item.price.toString()) * item.quantity).toFixed(2);
-      const options = [];
-      if (item.size) options.push(`Size: ${item.size}`);
-      if (item.color) options.push(`Color: ${item.color}`);
-      const optionsText = options.length > 0 ? `<br/><span style="font-size: 12px; color: #718096;">(${options.join(", ")})</span>` : "";
+      const optionsText = "";
 
       itemsHtml += `
         <tr>

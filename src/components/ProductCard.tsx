@@ -25,6 +25,7 @@ export interface ProductCardItem {
   inventory?: number;
   isFeatured?: boolean;
   createdAt?: string | Date;
+  fitTag?: string;
 }
 
 interface ProductCardProps {
@@ -55,14 +56,13 @@ export function ProductCard({ product, className, onSimilarClick }: ProductCardP
     : product.category || "Streetwear";
 
 // Apply clothing fit taxonomy references per user directive
-const fitReferences = {
+const fitReferences: Record<string, string> = {
   "Boxy Fit": "Boxy Fit // Drop Shoulder",
   "Relaxed Fit": "Relaxed Fit // Textured Waffle",
   "Straight Fit with Baggy": "Straight Fit with Baggy Silhouette",
   "Raglan Sleeve": "Raglan Sleeve // Straight Fit",
   "Oversized": "Oversized // Waffle Knit",
   "Downshoulder": "Downshoulder // Oversized",
-  "Straight Fit with Baggy": "Straight Fit with Baggy",
 };
 
 const fitTag = product.fitTag
