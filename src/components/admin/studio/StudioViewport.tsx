@@ -354,7 +354,7 @@ export const StudioViewport = forwardRef<
       const maxY = zoneCfg.maxOffsetY || 0.28;
 
       let nx = 0;
-      let ny = (localHit.y - zoneCfg.rayOrigin[1]) / maxY;
+      const ny = (localHit.y - zoneCfg.rayOrigin[1]) / maxY;
       if (zoneCfg.id === "back" || zoneCfg.id === "upper_back") {
         nx = -(localHit.x - zoneCfg.rayOrigin[0]) / maxX;
       } else if (zoneCfg.id === "left_sleeve" || zoneCfg.id === "right_sleeve") {

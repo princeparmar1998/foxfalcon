@@ -168,7 +168,7 @@ export function ForumStyleHero() {
                 {slide.category}
               </span>
               <span className="hidden text-white/40 text-xs tracking-widest uppercase font-mono">
-                // {slide.fit}
+                {`// ${slide.fit}`}
               </span>
             </motion.div>
 
@@ -263,7 +263,7 @@ export function ForumStyleHero() {
             ))}
           </div>
           <div className="text-white/40 text-xs font-mono tracking-widest">
-            0{currentSlide + 1} // 0{heroSlides.length}
+            {`0${currentSlide + 1} // 0${heroSlides.length}`}
           </div>
         </div>
       </div>

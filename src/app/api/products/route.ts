@@ -54,10 +54,7 @@ export async function POST(req: Request) {
         price,
         categoryId,
         images,
-        inventory,
-        sizes,
-        colors,
-        isFeatured,
+        isFeatured: !!isFeatured,
       },
     });
 

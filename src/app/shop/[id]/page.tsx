@@ -66,28 +66,37 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
     notFound();
   }
 
-  // Serialize models (Prisma decimals and dates) to Plain Old JS Objects
-  const product = {
-    id: productData.id,
-    name: productData.name,
-    description: productData.description,
-    price: Number(productData.price),
-    categoryId: productData.categoryId,
-    images: productData.images,
-    inventory: productData.inventory,
-    sizes: productData.sizes,
-    colors: productData.colors,
-    isFeatured: productData.isFeatured,
-    createdAt: typeof productData.createdAt === "string" ? productData.createdAt : (productData.createdAt as Date).toISOString(),
-    updatedAt: typeof productData.updatedAt === "string" ? productData.updatedAt : (productData.updatedAt as Date).toISOString(),
-    deletedAt: null,
-    category: productData.category
-      ? {
-          id: productData.category.id,
-          name: productData.category.name,
-        }
-      : null,
+  const serializeProduct = (p: NonNullable<typeof productData>) => {
+    const stocks = p.stocks || [];
+    const inventory = stocks.reduce((sum, s) => sum + (s.quantity || 0), 0);
+    const sizes = Array.from(new Set(stocks.map((s) => s.size?.name).filter((v): v is string => Boolean(v))));
+    const colors = Array.from(new Set(stocks.map((s) => s.color?.name).filter((v): v is string => Boolean(v))));
+
+    return {
+      id: p.id,
+      name: p.name,
+      description: p.description,
+      price: Number(p.price),
+      categoryId: p.categoryId,
+      images: p.images,
+      inventory,
+      sizes,
+      colors,
+      isFeatured: p.isFeatured,
+      createdAt: typeof p.createdAt === "string" ? p.createdAt : (p.createdAt as Date).toISOString(),
+      updatedAt: typeof p.updatedAt === "string" ? p.updatedAt : (p.updatedAt as Date).toISOString(),
+      deletedAt: null,
+      category: p.category
+        ? {
+            id: p.category.id,
+            name: p.category.name,
+          }
+        : null,
+    };
   };
+
+  // Serialize models (Prisma decimals and dates) to Plain Old JS Objects
+  const product = serializeProduct(productData);
 
   const reviews = dbReviews.map((r) => ({
     id: r.id,
@@ -99,27 +108,7 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
     user: r.user,
   }));
 
-  const recommendations = dbRecommendations.map((p) => ({
-    id: p.id,
-    name: p.name,
-    description: p.description,
-    price: Number(p.price),
-    categoryId: p.categoryId,
-    images: p.images,
-    inventory: p.inventory,
-    sizes: p.sizes,
-    colors: p.colors,
-    isFeatured: p.isFeatured,
-    createdAt: typeof p.createdAt === "string" ? p.createdAt : (p.createdAt as Date).toISOString(),
-    updatedAt: typeof p.updatedAt === "string" ? p.updatedAt : (p.updatedAt as Date).toISOString(),
-    deletedAt: null,
-    category: p.category
-      ? {
-          id: p.category.id,
-          name: p.category.name,
-        }
-      : null,
-  }));
+  const recommendations = dbRecommendations.map((p) => serializeProduct(p));
 
   // 2. Dynamic JSON-LD Structured Product Schema
   const jsonLd = {

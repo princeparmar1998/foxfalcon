@@ -11,7 +11,13 @@ export const getCachedProducts = unstable_cache(
         }
       },
       include: {
-        category: true
+        category: true,
+        stocks: {
+          include: {
+            color: true,
+            size: true,
+          },
+        },
       },
       orderBy: {
         createdAt: "desc"
@@ -27,7 +33,13 @@ export const getCachedProductById = (id: string) => unstable_cache(
     return await db.product.findUnique({
       where: { id },
       include: {
-        category: true
+        category: true,
+        stocks: {
+          include: {
+            color: true,
+            size: true,
+          },
+        },
       }
     });
   },

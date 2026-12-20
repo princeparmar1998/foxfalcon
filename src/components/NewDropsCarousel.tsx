@@ -20,6 +20,7 @@ export interface ProductItem {
   sizes: string[];
   tagline?: string;
   href?: string;
+  fitTag?: string;
 }
 
 interface NewDropsCarouselProps {

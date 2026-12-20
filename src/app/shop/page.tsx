@@ -63,27 +63,34 @@ export default async function ShopPage() {
   const dbProducts = await getCachedProducts();
 
   // Serialize Prisma types (Decimals & Dates) to POJO (Plain Old JavaScript Objects)
-  const products = dbProducts.map((product) => ({
-    id: product.id,
-    name: product.name,
-    description: product.description,
-    price: Number(product.price),
-    categoryId: product.categoryId,
-    images: product.images,
-    inventory: product.inventory,
-    sizes: product.sizes,
-    colors: product.colors,
-    isFeatured: product.isFeatured,
-    createdAt: typeof product.createdAt === "string" ? product.createdAt : (product.createdAt as Date).toISOString(),
-    updatedAt: typeof product.updatedAt === "string" ? product.updatedAt : (product.updatedAt as Date).toISOString(),
-    deletedAt: product.deletedAt ? (typeof product.deletedAt === "string" ? product.deletedAt : (product.deletedAt as Date).toISOString()) : null,
-    category: product.category
-      ? {
-        id: product.category.id,
-        name: product.category.name,
-      }
-      : null,
-  }));
+  const products = dbProducts.map((product) => {
+    const stocks = product.stocks || [];
+    const inventory = stocks.reduce((sum, s) => sum + (s.quantity || 0), 0);
+    const sizes = Array.from(new Set(stocks.map((s) => s.size?.name).filter((v): v is string => Boolean(v))));
+    const colors = Array.from(new Set(stocks.map((s) => s.color?.name).filter((v): v is string => Boolean(v))));
+
+    return {
+      id: product.id,
+      name: product.name,
+      description: product.description,
+      price: Number(product.price),
+      categoryId: product.categoryId,
+      images: product.images,
+      inventory,
+      sizes,
+      colors,
+      isFeatured: product.isFeatured,
+      createdAt: typeof product.createdAt === "string" ? product.createdAt : (product.createdAt as Date).toISOString(),
+      updatedAt: typeof product.updatedAt === "string" ? product.updatedAt : (product.updatedAt as Date).toISOString(),
+      deletedAt: product.deletedAt ? (typeof product.deletedAt === "string" ? product.deletedAt : (product.deletedAt as Date).toISOString()) : null,
+      category: product.category
+        ? {
+          id: product.category.id,
+          name: product.category.name,
+        }
+        : null,
+    };
+  });
 
   return <ShopListing initialProducts={products} />;
 }

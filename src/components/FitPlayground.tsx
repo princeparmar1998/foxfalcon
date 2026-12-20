@@ -127,7 +127,7 @@ export function FitPlayground() {
                   }`}
                 >
                   <div className="flex justify-between items-center mb-1">
-                    <span className="text-[10px] font-mono tracking-widest opacity-80">0{idx + 1} // SPEC</span>
+                    <span className="text-[10px] font-mono tracking-widest opacity-80">{`0${idx + 1} // SPEC`}</span>
                     {activeIndex === idx && <span className="w-1.5 h-1.5 rounded-full bg-black animate-pulse" />}
                   </div>
                   <div className="text-sm font-black uppercase tracking-wider">{fit.name}</div>
