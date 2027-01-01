@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { getSessionOrJwt } from "@/lib/jwt-auth";
 import { db } from "@/lib/db";
 
@@ -33,6 +34,8 @@ export async function DELETE(
           isFeatured: false
         },
       });
+      revalidateTag("products");
+      revalidateTag(`product-${params.id}`);
       return NextResponse.json({ ...product, softDeleted: true });
     }
 
@@ -49,6 +52,8 @@ export async function DELETE(
       where: { id: params.id },
     });
 
+    revalidateTag("products");
+    revalidateTag(`product-${params.id}`);
     return NextResponse.json({ ...product, hardDeleted: true });
   } catch (error) {
     console.error("[PRODUCT_DELETE]", error);
@@ -68,7 +73,7 @@ export async function PATCH(
     }
 
     const body = await req.json();
-    const { name, description, price, categoryName, inventory, image, images, sizes, colors, isFeatured } = body;
+    const { name, description, price, categoryName, inventory, image, images, sizes, colors, isFeatured, stockGroupId } = body;
 
     const data: any = {};
     if (name) data.name = name;
@@ -80,6 +85,7 @@ export async function PATCH(
       data.images = image ? [image] : [];
     }
     if (isFeatured !== undefined) data.isFeatured = !!isFeatured;
+    if (stockGroupId !== undefined) data.stockGroupId = stockGroupId ? String(stockGroupId) : null;
 
     if (categoryName) {
       const category = await db.category.upsert({
@@ -96,7 +102,7 @@ export async function PATCH(
         data,
       });
 
-      if (Array.isArray(colors) && Array.isArray(sizes) && colors.length > 0 && sizes.length > 0) {
+      if (!data.stockGroupId && Array.isArray(colors) && Array.isArray(sizes) && colors.length > 0 && sizes.length > 0) {
         const colorRecords = await Promise.all(
           colors.map((colorName: string) =>
             tx.color.upsert({
@@ -145,6 +151,16 @@ export async function PATCH(
         where: { id: updated.id },
         include: {
           category: true,
+          stockGroup: {
+            include: {
+              items: {
+                include: {
+                  color: true,
+                  size: true,
+                },
+              },
+            },
+          },
           stocks: {
             include: {
               color: true,
@@ -155,6 +171,8 @@ export async function PATCH(
       });
     });
 
+    revalidateTag("products");
+    revalidateTag(`product-${params.id}`);
     return NextResponse.json(product);
   } catch (error) {
     console.error("[PRODUCT_PATCH]", error);

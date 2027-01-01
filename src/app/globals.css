@@ -78,6 +78,7 @@
   body {
     @apply bg-background text-foreground antialiased;
     font-family: var(--font-montserrat), var(--font-archivo), sans-serif;
+    overflow-x: clip;
     transition: background-color 0.4s cubic-bezier(0.4, 0, 0.2, 1), color 0.4s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.4s cubic-bezier(0.4, 0, 0.2, 1);
   }
 
@@ -188,4 +189,347 @@ html {
 .pill-badge:hover {
   transform: scale(1.05);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+/* =====================================================================
+   KNIGHTOS — ARMORED SAMURAI KATANA SLASH NAVBAR LOGO (GPU-OPTIMIZED)
+   ===================================================================== */
+.knightos-logo-wrapper {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 26px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  overflow: visible;
+  contain: layout style;
+}
+
+.knightos-logo-wrapper .logo-stage {
+  position: relative;
+  display: inline-block;
+  font-family: var(--font-montserrat), "Montserrat", sans-serif;
+  font-weight: 700;
+  font-size: clamp(1.12rem, 2.35vw, 1.72rem);
+  letter-spacing: 0.34em;
+  text-indent: 0.34em;
+  line-height: 1.15;
+  padding-block: 5px;
+  color: hsl(var(--foreground));
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.knightos-logo-wrapper .logo-spacer {
+  display: inline-block;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.knightos-logo-wrapper .logo-half {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backface-visibility: hidden;
+  transform: translate3d(0, 0, 0);
+  transition: transform 0.62s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.knightos-logo-wrapper .logo-half-top {
+  clip-path: polygon(-10% -35%, 110% -35%, 110% 34%, -10% 70%);
+}
+
+.knightos-logo-wrapper .logo-half-bottom {
+  clip-path: polygon(-10% 70%, 110% 34%, 110% 135%, -10% 135%);
+}
+
+/* Promote compositor layers strictly while slashing — zero idle GPU overhead */
+.knightos-logo-wrapper.is-slashing .logo-half,
+.knightos-logo-wrapper.is-slashing .knight-actor,
+.knightos-logo-wrapper.is-slashing .slash-streak,
+.knightos-logo-wrapper.is-slashing .logo-sheen,
+.knightos-logo-wrapper.is-slashing .glint-mote {
+  will-change: transform, opacity;
+}
+
+.knightos-logo-wrapper.is-slashing .logo-half-top {
+  transform: translate3d(-5px, -3.5px, 0) rotate(-0.55deg);
+  transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.knightos-logo-wrapper.is-slashing .logo-half-bottom {
+  transform: translate3d(6px, 4px, 0) rotate(0.55deg);
+  transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Compositor-friendly icy-blue alpha sheen (matches hero volumetric blue ray) */
+.knightos-logo-wrapper .logo-sheen {
+  position: absolute;
+  inset: -4px -8px;
+  pointer-events: none;
+  background: linear-gradient(
+    108deg,
+    transparent 30%,
+    rgba(56, 189, 248, 0.42) 45%,
+    rgba(224, 242, 254, 0.72) 50%,
+    rgba(14, 165, 233, 0.38) 55%,
+    transparent 70%
+  );
+  transform: translate3d(-120%, 0, 0) skewX(-18deg);
+  opacity: 0;
+}
+
+.knightos-logo-wrapper.is-slashing .logo-sheen {
+  animation: knightosLogoSheenSweep 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.16s forwards;
+}
+
+@keyframes knightosLogoSheenSweep {
+  0% { transform: translate3d(-110%, 0, 0) skewX(-18deg); opacity: 0; }
+  35% { opacity: 0.9; }
+  100% { transform: translate3d(120%, 0, 0) skewX(-18deg); opacity: 0; }
+}
+
+.knightos-logo-wrapper .slash-layer {
+  position: absolute;
+  inset: -12px -40px;
+  pointer-events: none;
+  overflow: visible;
+  z-index: 25;
+  contain: layout style;
+}
+
+.knightos-logo-wrapper .slash-streak {
+  position: absolute;
+  top: 52%;
+  left: -8%;
+  width: 116%;
+  height: 2px;
+  border-radius: 999px;
+  transform: translate3d(0, -50%, 0) rotate(-11.5deg) scaleX(0);
+  transform-origin: left center;
+  opacity: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(37, 99, 235, 0.45) 14%,
+    rgba(14, 165, 233, 0.92) 34%,
+    rgba(186, 230, 253, 1) 52%,
+    rgba(56, 189, 248, 0.96) 72%,
+    rgba(37, 99, 235, 0.7) 88%,
+    transparent 100%
+  );
+  box-shadow:
+    0 0 6px 1px rgba(56, 189, 248, 0.9),
+    0 0 14px 2px rgba(14, 165, 233, 0.55);
+}
+
+.knightos-logo-wrapper .slash-streak-hairline {
+  height: 1px;
+  top: 53.3%;
+  opacity: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(125, 211, 252, 0.85) 35%,
+    rgba(224, 242, 254, 1) 55%,
+    rgba(56, 189, 248, 0.85) 80%,
+    transparent 100%
+  );
+  box-shadow: 0 0 5px rgba(56, 189, 248, 0.8);
+}
+
+.knightos-logo-wrapper.is-slashing .slash-streak {
+  animation: knightosRazorSlash 0.56s cubic-bezier(0.16, 1, 0.3, 1) 0.14s forwards;
+}
+
+.knightos-logo-wrapper.is-slashing .slash-streak-hairline {
+  animation: knightosRazorSlash 0.56s cubic-bezier(0.16, 1, 0.3, 1) 0.19s forwards;
+}
+
+@keyframes knightosRazorSlash {
+  0% {
+    transform: translate3d(-8%, -50%, 0) rotate(-11.5deg) scaleX(0);
+    opacity: 0;
+  }
+  22% { opacity: 1; }
+  48% {
+    transform: translate3d(0%, -50%, 0) rotate(-11.5deg) scaleX(1.02);
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate3d(12%, -50%, 0) rotate(-11.5deg) scaleX(1);
+    opacity: 0;
+  }
+}
+
+.knightos-logo-wrapper .knight-actor {
+  position: absolute;
+  left: -30px;
+  top: 50%;
+  width: 52px;
+  height: 52px;
+  transform: translate3d(-18px, -50%, 0) scale(0.92);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 30;
+  backface-visibility: hidden;
+}
+
+/* Crisp dark ink silhouette in light mode, ivory/platinum in dark mode — keeps katana blade gleaming */
+.knightos-logo-wrapper .knight-actor path:not(.katana-blade):not(.blade-glint-path),
+.knightos-logo-wrapper .knight-actor rect:not(.katana-blade),
+.knightos-logo-wrapper .knight-actor line:not(.katana-blade),
+.knightos-logo-wrapper .knight-actor ellipse:not(.katana-blade) {
+  fill: #1a1a1a !important;
+  stroke: #1a1a1a !important;
+}
+
+.dark .knightos-logo-wrapper .knight-actor path:not(.katana-blade):not(.blade-glint-path),
+.dark .knightos-logo-wrapper .knight-actor rect:not(.katana-blade),
+.dark .knightos-logo-wrapper .knight-actor line:not(.katana-blade),
+.dark .knightos-logo-wrapper .knight-actor ellipse:not(.katana-blade) {
+  fill: #f4f3ef !important;
+  stroke: #f4f3ef !important;
+}
+
+/* Katana blade: dark obsidian steel in light theme, gleaming light silver in dark theme */
+.knightos-logo-wrapper .knight-actor .katana-blade-body {
+  fill: #18181b !important;
+  stroke: #09090b !important;
+}
+
+.knightos-logo-wrapper .knight-actor .katana-blade-edge {
+  fill: none !important;
+  stroke: #475569 !important;
+  stroke-opacity: 0.9;
+}
+
+.dark .knightos-logo-wrapper .knight-actor .katana-blade-body {
+  fill: #f1f5f9 !important;
+  stroke: #ffffff !important;
+}
+
+.dark .knightos-logo-wrapper .knight-actor .katana-blade-edge {
+  fill: none !important;
+  stroke: #ffffff !important;
+  stroke-opacity: 0.95;
+}
+
+.knightos-logo-wrapper .knight-sword-arm {
+  transform-origin: 50px 48px;
+  transform: rotate(-76deg);
+}
+
+.knightos-logo-wrapper .blade-glint-star {
+  transform-origin: 92px 35px;
+  opacity: 0;
+}
+
+.knightos-logo-wrapper.is-slashing .knight-actor {
+  animation: knightosSamuraiStepIn 1.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.knightos-logo-wrapper.is-slashing .knight-sword-arm {
+  animation: knightosKatanaIaijutsu 1.32s cubic-bezier(0.16, 0.9, 0.24, 1) forwards;
+}
+
+.knightos-logo-wrapper.is-slashing .blade-glint-star {
+  animation: knightosSteelGlint 0.65s ease-out 0.22s forwards;
+}
+
+@keyframes knightosSamuraiStepIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(-20px, -49%, 0) scale(0.88);
+  }
+  16% {
+    opacity: 1;
+    transform: translate3d(6px, -50%, 0) scale(1);
+  }
+  66% {
+    opacity: 1;
+    transform: translate3d(12px, -50%, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-12px, -49%, 0) scale(0.92);
+  }
+}
+
+@keyframes knightosKatanaIaijutsu {
+  0% { transform: rotate(-78deg); }
+  15% { transform: rotate(-94deg); }
+  30% { transform: rotate(32deg); }
+  68% { transform: rotate(28deg); }
+  100% { transform: rotate(-54deg); }
+}
+
+@keyframes knightosSteelGlint {
+  0% { opacity: 0; transform: scale(0.2) rotate(0deg); }
+  40% { opacity: 0.95; transform: scale(1.15) rotate(22deg); }
+  100% { opacity: 0; transform: scale(0.2) rotate(45deg); }
+}
+
+.knightos-logo-wrapper .spark-container {
+  position: absolute;
+  inset: -16px -30px;
+  pointer-events: none;
+  z-index: 35;
+  contain: layout style;
+}
+
+.knightos-logo-wrapper .glint-mote {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle, #e0f2fe 0%, #38bdf8 55%, rgba(37, 99, 235, 0.35) 80%, transparent 100%);
+  opacity: 0;
+  transform: translate3d(0, 0, 0) scale(0);
+}
+
+.knightos-logo-wrapper.is-slashing .glint-mote {
+  animation: knightosGlintDrift 0.7s cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0.2s) forwards;
+}
+
+@keyframes knightosGlintDrift {
+  0% {
+    opacity: 0.95;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--tx), var(--ty), 0) scale(0);
+  }
+}
+
+@media (max-width: 640px) {
+  .knightos-logo-wrapper {
+    padding: 4px 4px;
+  }
+  .knightos-logo-wrapper .logo-stage {
+    font-size: clamp(0.85rem, 3.6vw, 1.05rem);
+    letter-spacing: 0.14em;
+    text-indent: 0.14em;
+    padding-block: 4px;
+  }
+  .knightos-logo-wrapper.is-slashing .logo-half-top {
+    transform: translate3d(-2.5px, -1.8px, 0) rotate(-0.5deg);
+  }
+  .knightos-logo-wrapper.is-slashing .logo-half-bottom {
+    transform: translate3d(3px, 2px, 0) rotate(0.5deg);
+  }
+  .knightos-logo-wrapper .knight-actor {
+    width: 30px;
+    height: 30px;
+    left: -24px;
+  }
+  .knightos-logo-wrapper .slash-layer {
+    inset: -8px -18px;
+  }
+  .knightos-logo-wrapper .spark-container {
+    inset: -10px -12px;
+  }
 }

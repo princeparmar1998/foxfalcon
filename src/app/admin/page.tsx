@@ -24,9 +24,7 @@ import {
   TableRow
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { useEffect, useState } from "react";
-import { adminApi } from "@/lib/api";
-import { showToast } from "@/lib/toast";
+import { useAdminOrdersQuery, useAdminStatsQuery } from "@/hooks/use-queries";
 import Link from "next/link";
 
 interface DashboardStats {
@@ -52,39 +50,21 @@ interface Order {
 }
 
 export default function AdminDashboard() {
-  const [stats, setStats] = useState<DashboardStats | null>(null);
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [loadingStats, setLoadingStats] = useState(true);
-  const [loadingOrders, setLoadingOrders] = useState(true);
+  const statsQuery = useAdminStatsQuery();
+  const ordersQuery = useAdminOrdersQuery();
 
-  const fetchStats = async () => {
-    try {
-      setLoadingStats(true);
-      const data = await adminApi.getStats();
-      setStats(data);
-    } catch (err) {
-      showToast.error("Failed to load dashboard stats", err);
-    } finally {
-      setLoadingStats(false);
-    }
+  const stats: DashboardStats | null = statsQuery.data ?? null;
+  const orders: Order[] = Array.isArray(ordersQuery.data) ? ordersQuery.data.slice(0, 6) : [];
+  const loadingStats = statsQuery.isLoading;
+  const loadingOrders = ordersQuery.isLoading;
+
+  const fetchStats = () => {
+    void statsQuery.refetch();
   };
 
-  const fetchOrders = async () => {
-    try {
-      setLoadingOrders(true);
-      const data = await adminApi.getOrders();
-      setOrders(data.slice(0, 6)); // Show last 6
-    } catch (err) {
-      showToast.error("Failed to load recent orders", err);
-    } finally {
-      setLoadingOrders(false);
-    }
+  const fetchOrders = () => {
+    void ordersQuery.refetch();
   };
-
-  useEffect(() => {
-    fetchStats();
-    fetchOrders();
-  }, []);
 
   const statCards = stats
     ? [

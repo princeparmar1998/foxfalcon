@@ -17,16 +17,19 @@ import {
   Layers,
   Palette,
   Ruler,
-  Box
+  Box,
+  Boxes,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { NotificationBell } from "@/components/NotificationBell";
 import { useState, useEffect } from "react";
 
 const sidebarLinks = [
   { name: "Dashboard", href: "/admin", icon: LayoutDashboard },
   { name: "3D Studio", href: "/admin/studio", icon: Box },
   { name: "Products", href: "/admin/products", icon: Package },
+  { name: "Stock", href: "/admin/stock", icon: Boxes },
   { name: "Orders", href: "/admin/orders", icon: ShoppingBag },
   { name: "Customers", href: "/admin/customers", icon: Users },
   { name: "Reviews", href: "/admin/reviews", icon: MessageSquare },
@@ -152,7 +155,16 @@ export default function AdminLayout({
             </div>
           </nav>
 
-          <div className="pt-4 border-t border-border px-2">
+          <div className="pt-4 border-t border-border px-2 space-y-3">
+            <NotificationBell
+              scope="admin"
+              align="start"
+              showLabel={isSidebarOpen}
+              className={cn(
+                "w-full",
+                isSidebarOpen ? "justify-start px-2 py-2 hover:bg-muted" : "justify-center"
+              )}
+            />
             <Link href="/" className="flex items-center gap-3 text-sm text-muted-foreground hover:text-primary transition-colors">
               <ChevronRight className="w-4 h-4 rotate-180" />
               {isSidebarOpen && <span>Back to Site</span>}

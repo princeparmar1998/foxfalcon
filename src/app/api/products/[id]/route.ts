@@ -1,19 +1,12 @@
 import { NextResponse } from "next/server";
-import { db } from "@/lib/db";
+import { getCachedProductById } from "@/lib/queries";
 
 export async function GET(
   req: Request,
   { params }: { params: { id: string } }
 ) {
   try {
-    const product = await db.product.findUnique({
-      where: {
-        id: params.id,
-      },
-      include: {
-        category: true,
-      },
-    });
+    const product = await getCachedProductById(params.id);
 
     if (!product || product.deletedAt || product.name.startsWith("[DELETED]")) {
       return new NextResponse("Product not found", { status: 404 });

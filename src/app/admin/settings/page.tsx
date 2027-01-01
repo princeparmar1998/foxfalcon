@@ -5,9 +5,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { useSession } from "next-auth/react";
-import { Settings, ShieldAlert, Database, Globe, Bell, Palette, Save, AlertTriangle } from "lucide-react";
+import { Settings, ShieldAlert, Database, Globe, Bell, Palette, Save, AlertTriangle, CreditCard, CheckCircle2, Loader2, Copy, Truck } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useTheme } from "next-themes";
+import { showToast } from "@/lib/toast";
+import { DelhiveryTestConsole } from "@/components/admin/DelhiveryTestConsole";
 
 const Label = ({ children }: { children: React.ReactNode }) => (
   <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground block mb-2">{children}</label>
@@ -18,9 +20,128 @@ export default function AdminSettingsPage() {
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
 
+  // Razorpay & UPI Gateway state
+  const [pgLoading, setPgLoading] = useState(true);
+  const [pgSaving, setPgSaving] = useState(false);
+  const [pgMode, setPgMode] = useState<"live" | "test" | "sandbox">("sandbox");
+  const [pgKeyId, setPgKeyId] = useState("");
+  const [pgKeySecret, setPgKeySecret] = useState("");
+  const [pgSecretMasked, setPgSecretMasked] = useState("");
+  const [pgWebhookSecret, setPgWebhookSecret] = useState("");
+  const [pgWebhookMasked, setPgWebhookMasked] = useState("");
+  const [pgUpiId, setPgUpiId] = useState("");
+
+  // Delhivery One API state
+  const [dlvLoading, setDlvLoading] = useState(true);
+  const [dlvSaving, setDlvSaving] = useState(false);
+  const [dlvConfigured, setDlvConfigured] = useState(false);
+  const [dlvEnv, setDlvEnv] = useState<"demo" | "staging" | "production">("demo");
+  const [dlvToken, setDlvToken] = useState("");
+  const [dlvTokenMasked, setDlvTokenMasked] = useState("");
+  const [dlvPickup, setDlvPickup] = useState("");
+  const [dlvPhone, setDlvPhone] = useState("");
+
   useEffect(() => {
     setMounted(true);
+    fetch("/api/admin/payment-settings")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data) {
+          setPgMode(data.mode || "sandbox");
+          setPgKeyId(data.keyId || "");
+          setPgSecretMasked(data.keySecretMasked || "");
+          setPgWebhookMasked(data.webhookSecretMasked || "");
+          setPgUpiId(data.upiId || "");
+        }
+      })
+      .catch(() => {})
+      .finally(() => setPgLoading(false));
+
+    fetch("/api/admin/shipping-settings")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data) {
+          setDlvConfigured(Boolean(data.configured));
+          setDlvEnv(
+            data.env === "production"
+              ? "production"
+              : data.env === "staging"
+                ? "staging"
+                : "demo"
+          );
+          setDlvTokenMasked(data.tokenMasked || "");
+          setDlvPickup(data.pickupLocation || "");
+          setDlvPhone(data.defaultPhone || "");
+        }
+      })
+      .catch(() => {})
+      .finally(() => setDlvLoading(false));
   }, []);
+
+  const handleSaveDelhiverySettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setDlvSaving(true);
+    try {
+      const res = await fetch("/api/admin/shipping-settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          apiToken: dlvToken || undefined,
+          pickupLocation: dlvPickup,
+          env: dlvEnv,
+          defaultPhone: dlvPhone,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data?.error || "Failed to verify Delhivery token");
+      }
+      setDlvConfigured(Boolean(data.configured));
+      setDlvEnv(data.env);
+      setDlvTokenMasked(data.tokenMasked || "");
+      setDlvToken("");
+      showToast.success(`Delhivery (${data.env.toUpperCase()}) verified and active!`);
+    } catch (err: any) {
+      showToast.error(err?.message || "Failed to save Delhivery settings");
+    } finally {
+      setDlvSaving(false);
+    }
+  };
+
+  const handleSavePaymentSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPgSaving(true);
+    try {
+      const res = await fetch("/api/admin/payment-settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          keyId: pgKeyId,
+          keySecret: pgKeySecret || undefined,
+          webhookSecret: pgWebhookSecret || undefined,
+          upiId: pgUpiId,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data?.error || "Failed to save Razorpay keys");
+      }
+      setPgMode(data.mode || "sandbox");
+      setPgSecretMasked(data.keySecretMasked || "");
+      setPgWebhookMasked(data.webhookSecretMasked || "");
+      setPgKeySecret("");
+      setPgWebhookSecret("");
+      showToast.success(
+        data.configured
+          ? `Razorpay (${data.mode.toUpperCase()}) verified and activated!`
+          : "Payment settings saved"
+      );
+    } catch (err: any) {
+      showToast.error(err?.message || "Failed to save Razorpay settings");
+    } finally {
+      setPgSaving(false);
+    }
+  };
 
   return (
     <div className="space-y-8">
@@ -31,6 +152,203 @@ export default function AdminSettingsPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-2 space-y-6">
+
+          {/* Razorpay Payment Gateway Configuration */}
+          <Card className="p-6 border-border bg-card">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
+              <h3 className="font-black flex items-center gap-2 text-sm uppercase tracking-wider text-foreground">
+                <CreditCard className="w-4 h-4 text-primary" /> Razorpay Payment Gateway
+              </h3>
+              {pgLoading ? (
+                <Badge variant="outline" className="text-[10px]">Loading...</Badge>
+              ) : pgMode === "live" ? (
+                <Badge className="bg-emerald-500 text-black font-black text-[10px] uppercase tracking-wider gap-1">
+                  <CheckCircle2 className="w-3 h-3" /> Live Active
+                </Badge>
+              ) : pgMode === "test" ? (
+                <Badge className="bg-amber-500 text-black font-black text-[10px] uppercase tracking-wider">
+                  Test Mode Active
+                </Badge>
+              ) : (
+                <Badge variant="outline" className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                  Demo Sandbox (Keys Required)
+                </Badge>
+              )}
+            </div>
+
+            <form onSubmit={handleSavePaymentSettings} className="space-y-4 max-w-lg">
+              <div className="space-y-1">
+                <Label>Razorpay Key ID</Label>
+                <Input
+                  value={pgKeyId}
+                  onChange={(e) => setPgKeyId(e.target.value)}
+                  placeholder="rzp_live_xxxxxxxxxxxx or rzp_test_xxxxxxxxxxxx"
+                  className="bg-muted/30 border-border font-mono text-xs"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label>Razorpay Key Secret</Label>
+                <Input
+                  type="password"
+                  value={pgKeySecret}
+                  onChange={(e) => setPgKeySecret(e.target.value)}
+                  placeholder={pgSecretMasked ? `Saved (${pgSecretMasked}) — leave blank to keep` : "Paste Razorpay Key Secret"}
+                  className="bg-muted/30 border-border font-mono text-xs"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <Label>Webhook Secret (Optional)</Label>
+                  <Input
+                    type="password"
+                    value={pgWebhookSecret}
+                    onChange={(e) => setPgWebhookSecret(e.target.value)}
+                    placeholder={pgWebhookMasked ? `Saved (${pgWebhookMasked})` : "Webhook Secret"}
+                    className="bg-muted/30 border-border font-mono text-xs"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label>Business UPI ID (0% MDR QR)</Label>
+                  <Input
+                    value={pgUpiId}
+                    onChange={(e) => setPgUpiId(e.target.value)}
+                    placeholder="yourname@okaxis"
+                    className="bg-muted/30 border-border font-mono text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-muted/30 border border-border flex items-center justify-between gap-2 text-[11px]">
+                <span className="font-mono text-muted-foreground truncate">
+                  Webhook URL: <strong className="text-foreground">/api/payment/razorpay/webhook</strong>
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 px-2 text-[10px] font-bold shrink-0"
+                  onClick={() => {
+                    const url = `${window.location.origin}/api/payment/razorpay/webhook`;
+                    navigator.clipboard?.writeText(url);
+                    showToast.success("Webhook URL copied");
+                  }}
+                >
+                  <Copy className="w-3 h-3 mr-1" /> Copy
+                </Button>
+              </div>
+
+              <Button type="submit" disabled={pgSaving} className="bg-primary hover:bg-primary/90 font-bold gap-2 h-11 px-6 active-scale">
+                {pgSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                Verify & Activate Razorpay
+              </Button>
+            </form>
+          </Card>
+
+          {/* Delhivery One Courier API Configuration */}
+          <Card className="p-6 border-border bg-card">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
+              <h3 className="font-black flex items-center gap-2 text-sm uppercase tracking-wider text-foreground">
+                <Truck className="w-4 h-4 text-primary" /> Delhivery One Shipping API
+              </h3>
+              {dlvLoading ? (
+                <Badge variant="outline" className="text-[10px]">Loading...</Badge>
+              ) : dlvConfigured ? (
+                <Badge
+                  className={
+                    dlvEnv === "production"
+                      ? "bg-emerald-500 text-black font-black text-[10px] uppercase tracking-wider gap-1"
+                      : "bg-amber-500 text-black font-black text-[10px] uppercase tracking-wider gap-1"
+                  }
+                >
+                  <CheckCircle2 className="w-3 h-3" />
+                  {dlvEnv === "production"
+                    ? "Live Active"
+                    : dlvEnv === "staging"
+                      ? "Staging Active"
+                      : "Demo Mode Active"}
+                </Badge>
+              ) : (
+                <Badge variant="outline" className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                  Token Required
+                </Badge>
+              )}
+            </div>
+
+            <form onSubmit={handleSaveDelhiverySettings} className="space-y-4 max-w-lg">
+              <div className="space-y-1">
+                <Label>Delhivery API Token</Label>
+                <Input
+                  type="password"
+                  value={dlvToken}
+                  onChange={(e) => setDlvToken(e.target.value)}
+                  placeholder={dlvTokenMasked ? `Saved (${dlvTokenMasked}) — leave blank to keep` : "Paste token from Delhivery One -> API Setup"}
+                  className="bg-muted/30 border-border font-mono text-xs"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <Label>Pickup Warehouse Name</Label>
+                  <Input
+                    value={dlvPickup}
+                    onChange={(e) => setDlvPickup(e.target.value)}
+                    placeholder="Exact warehouse name in Delhivery"
+                    className="bg-muted/30 border-border text-xs"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label>Environment</Label>
+                  <select
+                    value={dlvEnv}
+                    onChange={(e) => setDlvEnv(e.target.value as "demo" | "staging" | "production")}
+                    className="w-full h-10 rounded-md border border-border bg-muted/30 px-3 text-xs font-semibold"
+                  >
+                    <option value="demo">Demo (Safe Simulation — No Real Pickup)</option>
+                    <option value="staging">Staging (Test Server)</option>
+                    <option value="production">Production (Live Real Pickup)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <Label>Fallback Customer Phone (10 digits)</Label>
+                <Input
+                  value={dlvPhone}
+                  onChange={(e) => setDlvPhone(e.target.value)}
+                  placeholder="9999999999"
+                  className="bg-muted/30 border-border font-mono text-xs"
+                />
+              </div>
+
+              <div className="p-3 rounded-xl bg-muted/30 border border-border flex items-center justify-between gap-2 text-[11px]">
+                <span className="font-mono text-muted-foreground truncate">
+                  Webhook URL: <strong className="text-foreground">/api/shipping/delhivery/webhook</strong>
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 px-2 text-[10px] font-bold shrink-0"
+                  onClick={() => {
+                    const url = `${window.location.origin}/api/shipping/delhivery/webhook`;
+                    navigator.clipboard?.writeText(url);
+                    showToast.success("Delhivery Webhook URL copied");
+                  }}
+                >
+                  <Copy className="w-3 h-3 mr-1" /> Copy
+                </Button>
+              </div>
+
+              <Button type="submit" disabled={dlvSaving} className="bg-primary hover:bg-primary/90 font-bold gap-2 h-11 px-6 active-scale">
+                {dlvSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                Verify & Activate Delhivery
+              </Button>
+            </form>
+          </Card>
+
+          <DelhiveryTestConsole />
 
           {/* Store Info */}
           <Card className="p-6 border-border bg-card">

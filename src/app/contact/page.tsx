@@ -120,13 +120,6 @@ export default function ContactPage() {
                 </div>
               </div>
               <div className="flex items-center gap-3">
-                <Phone className="w-4 h-4 text-primary shrink-0" />
-                <div>
-                  <p className="text-muted-foreground font-semibold">Contact hotline:</p>
-                  <a href="tel:+919958958313" className="font-bold hover:text-primary transition-colors">+91 9958958313</a>
-                </div>
-              </div>
-              <div className="flex items-center gap-3">
                 <Clock className="w-4 h-4 text-primary shrink-0" />
                 <div>
                   <p className="text-muted-foreground font-semibold">Store & Support Hours:</p>

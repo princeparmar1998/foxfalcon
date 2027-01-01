@@ -7,6 +7,7 @@ import { Eye, ShoppingBag, Sparkles, Ruler } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { WishlistButton } from "@/components/WishlistButton";
 import { useCart } from "@/hooks/use-cart";
+import { usePrefetchProduct } from "@/hooks/use-queries";
 import { cn } from "@/lib/utils";
 import { showToast } from "@/lib/toast";
 import { SizeChartModal } from "@/components/SizeChartModal";
@@ -36,6 +37,7 @@ interface ProductCardProps {
 
 export function ProductCard({ product, className, onSimilarClick }: ProductCardProps) {
   const cart = useCart();
+  const prefetchProduct = usePrefetchProduct();
   const [isHovered, setIsHovered] = useState(false);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [isSizeChartOpen, setIsSizeChartOpen] = useState(false);
@@ -114,8 +116,12 @@ const fitTag = product.fitTag
 
   return (
     <motion.div
-      onHoverStart={() => setIsHovered(true)}
+      onHoverStart={() => {
+        setIsHovered(true);
+        prefetchProduct(product.id, productHref);
+      }}
       onHoverEnd={() => { setIsHovered(false); setActiveImageIndex(0); }}
+      onTouchStart={() => prefetchProduct(product.id, productHref)}
       whileHover={{ y: -6, scale: 1.012 }}
       transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
       className={cn(

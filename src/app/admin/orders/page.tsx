@@ -11,8 +11,12 @@ import {
   Loader2,
   Package,
   MapPin,
-  Trash2
+  Trash2,
+  Navigation,
+  ExternalLink,
 } from "lucide-react";
+import { Label } from "@/components/ui/label";
+import { COURIER_PARTNERS, resolveCourierTrackingUrl } from "@/lib/couriers";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -40,12 +44,16 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
+import { useQueryClient } from "@tanstack/react-query";
+import { invalidateOrderCaches, queryKeys, useAdminOrdersQuery } from "@/hooks/use-queries";
 import { adminApi } from "@/lib/api";
 import { showToast } from "@/lib/toast";
 
 export default function AdminOrdersPage() {
-  const [orders, setOrders] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
+  const ordersQuery = useAdminOrdersQuery();
+  const orders: any[] = Array.isArray(ordersQuery.data) ? ordersQuery.data : [];
+  const loading = ordersQuery.isLoading;
   const [search, setSearch] = useState("");
   const [selectedOrder, setSelectedOrder] = useState<any | null>(null);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
@@ -54,22 +62,112 @@ export default function AdminOrdersPage() {
   const [deleting, setDeleting] = useState(false);
   const [ordersToDelete, setOrdersToDelete] = useState<string[]>([]);
 
-  // Fetch orders from db
-  const fetchOrders = async () => {
+  // Courier & Shipment Tracking modal state
+  const [shipmentOrder, setShipmentOrder] = useState<any | null>(null);
+  const [shipStatus, setShipStatus] = useState("SHIPPED");
+  const [shipCourier, setShipCourier] = useState("Delhivery");
+  const [shipAwb, setShipAwb] = useState("");
+  const [shipUrl, setShipUrl] = useState("");
+  const [shipLocation, setShipLocation] = useState("");
+  const [shipEta, setShipEta] = useState("");
+  const [shipNote, setShipNote] = useState("");
+  const [savingShipment, setSavingShipment] = useState(false);
+  const [delhiveryBusy, setDelhiveryBusy] = useState<"book" | "sync" | null>(null);
+
+  const handleBookDelhivery = async () => {
+    if (!shipmentOrder) return;
+    setDelhiveryBusy("book");
     try {
-      setLoading(true);
-      const data = await adminApi.getOrders();
-      setOrders(data);
-      setSelectedOrderIds(prev => prev.filter(id => data.some((o: any) => o.id === id)));
-    } catch (err) {
-      showToast.error("Failed to load orders", err);
+      const res = await fetch("/api/shipping/delhivery/ship", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId: shipmentOrder.id }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || "Delhivery booking failed");
+      setShipCourier("Delhivery");
+      setShipAwb(data.waybill);
+      setShipUrl(data.trackingUrl);
+      setShipStatus("PROCESSING");
+      setShipLocation("Manifested • Awaiting Delhivery Pickup");
+      showToast.success(`Delhivery AWB generated: ${data.waybill}`);
+      fetchOrders();
+    } catch (err: any) {
+      showToast.error(err?.message || "Delhivery booking failed");
     } finally {
-      setLoading(false);
+      setDelhiveryBusy(null);
     }
   };
 
+  const handleSyncDelhivery = async () => {
+    if (!shipmentOrder) return;
+    setDelhiveryBusy("sync");
+    try {
+      const res = await fetch("/api/shipping/delhivery/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId: shipmentOrder.id }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || "Delhivery sync failed");
+      setShipStatus(data.live.orderStatus);
+      setShipLocation(data.live.currentLocation);
+      showToast.success(`Synced: ${data.live.currentStatusLabel} (${data.live.currentLocation})`);
+      fetchOrders();
+    } catch (err: any) {
+      showToast.error(err?.message || "Delhivery tracking sync failed");
+    } finally {
+      setDelhiveryBusy(null);
+    }
+  };
+
+  const openShipmentModal = (order: any) => {
+    setShipmentOrder(order);
+    setShipStatus(order.status || "SHIPPED");
+    setShipCourier(order.courierName || "Delhivery");
+    setShipAwb(order.trackingNumber || "");
+    setShipUrl(order.trackingUrl || "");
+    setShipLocation(order.currentLocation || "");
+    setShipEta(
+      order.estimatedDelivery
+        ? new Date(order.estimatedDelivery).toISOString().slice(0, 10)
+        : ""
+    );
+    setShipNote("");
+  };
+
+  const handleSaveShipment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!shipmentOrder) return;
+    setSavingShipment(true);
+    try {
+      await adminApi.updateOrderShipment(shipmentOrder.id, {
+        status: shipStatus,
+        courierName: shipCourier,
+        trackingNumber: shipAwb,
+        trackingUrl: shipUrl,
+        currentLocation: shipLocation,
+        estimatedDelivery: shipEta || null,
+        trackingNote: shipNote,
+        addCheckpoint: true,
+      });
+      showToast.success("Courier partner & live tracking updated!");
+      setShipmentOrder(null);
+      fetchOrders();
+    } catch (err) {
+      showToast.error("Failed to update shipment tracking", err);
+    } finally {
+      setSavingShipment(false);
+    }
+  };
+
+  // Refresh orders & stats cache after mutations
+  const fetchOrders = () => {
+    invalidateOrderCaches(queryClient);
+    void ordersQuery.refetch();
+  };
+
   useEffect(() => {
-    fetchOrders();
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       const searchParam = params.get("search");
@@ -79,15 +177,25 @@ export default function AdminOrdersPage() {
     }
   }, []);
 
-  // Update order status in db and trigger Pusher
+  // Optimistically update order status in cache and rollback on error
   const handleUpdateStatus = async (id: string, newStatus: string) => {
     const toastId = showToast.loading(`Updating order status to ${newStatus}...`);
+    const previousOrders = queryClient.getQueryData<any[]>(queryKeys.admin.orders);
+    if (previousOrders) {
+      queryClient.setQueryData<any[]>(
+        queryKeys.admin.orders,
+        previousOrders.map((o) => (o.id === id ? { ...o, status: newStatus } : o))
+      );
+    }
     try {
       await adminApi.updateOrderStatus(id, newStatus);
       showToast.dismiss(toastId);
       showToast.success(`Order status successfully updated to ${newStatus}!`);
-      fetchOrders();
+      invalidateOrderCaches(queryClient);
     } catch (err) {
+      if (previousOrders) {
+        queryClient.setQueryData(queryKeys.admin.orders, previousOrders);
+      }
       showToast.dismiss(toastId);
       showToast.error("Failed to update status", err);
     }
@@ -214,6 +322,7 @@ export default function AdminOrdersPage() {
                   <TableHead className="font-bold">Customer</TableHead>
                   <TableHead className="font-bold">Date & Time</TableHead>
                   <TableHead className="font-bold">Total</TableHead>
+                  <TableHead className="font-bold">Courier / Tracking</TableHead>
                   <TableHead className="font-bold">Status</TableHead>
                   <TableHead className="font-bold text-right">Actions</TableHead>
                 </TableRow>
@@ -251,10 +360,31 @@ export default function AdminOrdersPage() {
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground">{orderDate}</TableCell>
                       <TableCell>
-                        <div className="font-black text-primary">${parseFloat(order.totalAmount).toFixed(2)}</div>
+                        <div className="font-black text-primary">₹{parseFloat(order.totalAmount).toFixed(2)}</div>
                         <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                          {isPrepaid ? `Prepaid (${order.paymentMethod || "ONLINE"})` : "COD"}
+                          {(order.paymentMethod || "").toUpperCase() === "PARTIAL_COD"
+                            ? `Partial COD • ₹${parseFloat(order.advancePaid || 0).toFixed(0)} Paid / ₹${parseFloat(order.codBalance || 0).toFixed(0)} Due`
+                            : isPrepaid
+                              ? `Prepaid (${order.paymentMethod || "ONLINE"})`
+                              : "COD"}
                         </div>
+                      </TableCell>
+                      <TableCell>
+                        {order.courierName || order.trackingNumber ? (
+                          <div className="space-y-0.5">
+                            <div className="text-xs font-bold flex items-center gap-1">
+                              <Truck className="w-3 h-3 text-primary" />
+                              <span>{order.courierName || "Courier"}</span>
+                            </div>
+                            {order.trackingNumber && (
+                              <div className="text-[10px] font-mono text-muted-foreground">
+                                {order.trackingNumber}
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-[11px] text-muted-foreground">Not dispatched</span>
+                        )}
                       </TableCell>
                       <TableCell>
                         <Badge
@@ -291,25 +421,24 @@ export default function AdminOrdersPage() {
                             >
                               <Eye className="w-4 h-4 mr-2" /> View Details
                             </DropdownMenuItem>
-                            <div className="h-px bg-muted my-1" />
                             <DropdownMenuItem onClick={() => handleUpdateStatus(order.id, 'PROCESSING')} className="font-bold cursor-pointer">
                               <Package className="w-4 h-4 mr-2 text-primary" /> Mark as Processing
+                            </DropdownMenuItem>
+                            <div className="h-px bg-muted my-1" />
+                            <DropdownMenuItem
+                              onSelect={(e) => {
+                                e.preventDefault();
+                                setTimeout(() => openShipmentModal(order), 80);
+                              }}
+                              className="font-bold cursor-pointer text-primary"
+                            >
+                              <Truck className="w-4 h-4 mr-2" /> Courier & Delivery Track
                             </DropdownMenuItem>
                             {isPrepaid && (
                               <DropdownMenuItem onClick={() => handleUpdateStatus(order.id, 'REJECTED')} className="font-bold text-destructive cursor-pointer">
                                 <XCircle className="w-4 h-4 mr-2 text-red-500" /> Mark as Rejected
                               </DropdownMenuItem>
                             )}
-                            <div className="h-px bg-muted my-1" />
-                            <DropdownMenuItem onClick={() => handleUpdateStatus(order.id, 'SHIPPED')} className="font-bold cursor-pointer text-xs opacity-70">
-                              <Truck className="w-3.5 h-3.5 mr-2" /> (Legacy) Ship Order
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => handleUpdateStatus(order.id, 'DELIVERED')} className="font-bold cursor-pointer text-xs opacity-70">
-                              <CheckCircle2 className="w-3.5 h-3.5 mr-2" /> (Legacy) Deliver Order
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => handleUpdateStatus(order.id, 'CANCELLED')} className="font-bold cursor-pointer text-xs text-destructive opacity-70">
-                              <XCircle className="w-3.5 h-3.5 mr-2" /> (Legacy) Cancel Order
-                            </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </TableCell>
@@ -406,7 +535,18 @@ export default function AdminOrdersPage() {
                 </div>
 
                 {/* Actions inside dialog */}
-                <div className="flex justify-end gap-2 pt-4 border-t border-border">
+                <div className="flex justify-between items-center gap-2 pt-4 border-t border-border">
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      const ord = selectedOrder;
+                      setIsDetailsOpen(false);
+                      setTimeout(() => openShipmentModal(ord), 80);
+                    }}
+                    className="bg-primary hover:bg-primary/90 font-bold"
+                  >
+                    <Truck className="w-4 h-4 mr-2" /> Manage Courier & Tracking
+                  </Button>
                   <Button variant="outline" onClick={() => setIsDetailsOpen(false)} className="border-2 font-bold">
                     Close
                   </Button>
@@ -414,6 +554,191 @@ export default function AdminOrdersPage() {
               </div>
             </>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Courier Partner & Shipment Tracking Dialog */}
+      <Dialog open={Boolean(shipmentOrder)} onOpenChange={(open) => !open && setShipmentOrder(null)}>
+        <DialogContent className="sm:max-w-[540px] bg-background border-border max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-xl font-black flex items-center gap-2">
+              <Truck className="w-5 h-5 text-primary" /> COURIER & DELIVERY TRACKING
+            </DialogTitle>
+            <DialogDescription className="font-mono text-xs">
+              Order ID: {shipmentOrder?.id}
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleSaveShipment} className="space-y-4 pt-2">
+            {/* Delhivery One API Quick Actions */}
+            <div className="p-3 rounded-xl border border-primary/25 bg-primary/5 flex flex-wrap items-center justify-between gap-2">
+              <div className="text-[11px]">
+                <div className="font-black uppercase tracking-wider text-primary">Delhivery One Direct API</div>
+                <div className="text-muted-foreground">Auto-generate AWB or pull live scans</div>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={delhiveryBusy !== null}
+                  onClick={handleBookDelhivery}
+                  className="h-8 text-[11px] font-bold border-primary/40"
+                >
+                  {delhiveryBusy === "book" && <Loader2 className="w-3 h-3 mr-1 animate-spin" />}
+                  Book Auto AWB
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={delhiveryBusy !== null || !shipAwb}
+                  onClick={handleSyncDelhivery}
+                  className="h-8 text-[11px] font-bold"
+                >
+                  {delhiveryBusy === "sync" && <Loader2 className="w-3 h-3 mr-1 animate-spin" />}
+                  Sync Live
+                </Button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold uppercase">Order Status</Label>
+                <select
+                  value={shipStatus}
+                  onChange={(e) => setShipStatus(e.target.value)}
+                  className="w-full h-10 rounded-lg border border-border bg-muted/30 px-3 text-sm font-semibold"
+                >
+                  <option value="PENDING">PENDING (Order Placed)</option>
+                  <option value="PROCESSING">PROCESSING (Packing)</option>
+                  <option value="SHIPPED">SHIPPED (In Transit)</option>
+                  <option value="DELIVERED">DELIVERED</option>
+                  <option value="CANCELLED">CANCELLED</option>
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold uppercase">Courier Partner</Label>
+                <select
+                  value={shipCourier}
+                  onChange={(e) => {
+                    const nextC = e.target.value;
+                    setShipCourier(nextC);
+                    setShipUrl(resolveCourierTrackingUrl(nextC, shipAwb));
+                  }}
+                  className="w-full h-10 rounded-lg border border-border bg-muted/30 px-3 text-sm font-semibold"
+                >
+                  {COURIER_PARTNERS.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold uppercase">AWB / Tracking ID</Label>
+                <Input
+                  value={shipAwb}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setShipAwb(val);
+                    setShipUrl(resolveCourierTrackingUrl(shipCourier, val));
+                  }}
+                  placeholder="e.g. 149283749102"
+                  className="font-mono text-xs h-10"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold uppercase">Est. Delivery Date</Label>
+                <Input
+                  type="date"
+                  value={shipEta}
+                  onChange={(e) => setShipEta(e.target.value)}
+                  className="text-xs h-10"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-bold uppercase flex items-center gap-1">
+                <Navigation className="w-3.5 h-3.5 text-primary" /> Current Hub / Location
+              </Label>
+              <Input
+                value={shipLocation}
+                onChange={(e) => setShipLocation(e.target.value)}
+                placeholder="e.g. Reached Surat Sortation Hub"
+                className="text-xs h-10"
+              />
+              <div className="flex flex-wrap gap-1 pt-1">
+                {[
+                  "Packed at Knightos Warehouse",
+                  "Picked up by Courier",
+                  "In Transit • Mother Hub",
+                  "Reached Destination City",
+                  "Out for Delivery",
+                  "Delivered",
+                ].map((presetLoc) => (
+                  <button
+                    key={presetLoc}
+                    type="button"
+                    onClick={() => setShipLocation(presetLoc)}
+                    className="text-[10px] px-2 py-0.5 rounded-full border border-border bg-muted/30 hover:border-primary/50"
+                  >
+                    {presetLoc}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-bold uppercase">Courier Live Tracking URL</Label>
+              <div className="flex gap-2">
+                <Input
+                  value={shipUrl}
+                  onChange={(e) => setShipUrl(e.target.value)}
+                  placeholder="Auto-filled from courier + AWB"
+                  className="font-mono text-xs h-10"
+                />
+                {shipUrl && (
+                  <Button type="button" variant="outline" size="icon" asChild className="shrink-0 h-10 w-10">
+                    <a href={shipUrl} target="_blank" rel="noopener noreferrer" title="Test tracking URL">
+                      <ExternalLink className="w-4 h-4" />
+                    </a>
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-bold uppercase">Update Note (Shown to Customer)</Label>
+              <Input
+                value={shipNote}
+                onChange={(e) => setShipNote(e.target.value)}
+                placeholder="e.g. Package left Ahmedabad Hub, reaching tomorrow."
+                className="text-xs h-10"
+              />
+            </div>
+
+            <DialogFooter className="pt-2">
+              <Button type="button" variant="outline" onClick={() => setShipmentOrder(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={savingShipment} className="bg-primary font-bold">
+                {savingShipment ? (
+                  <>
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" /> Saving...
+                  </>
+                ) : (
+                  "Save & Push Live Update"
+                )}
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 

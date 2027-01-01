@@ -14,6 +14,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { showToast } from "@/lib/toast";
 import { userApi, checkoutApi } from "@/lib/api";
+import { calculateOrderTotals, PRICING_RULES, type CheckoutPaymentMethod } from "@/lib/pricing";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -118,6 +119,7 @@ export default function CheckoutPage() {
   const { items, clearCart } = useCart();
   const [loading, setLoading] = useState(false);
   const [showCelebration, setShowCelebration] = useState(false);
+  const [confirmedOrderId, setConfirmedOrderId] = useState<string | null>(null);
   const router = useRouter();
   const { data: session } = useSession();
 
@@ -137,14 +139,27 @@ export default function CheckoutPage() {
   const [country, setCountry] = useState("India");
   const [saveAddress, setSaveAddress] = useState(true);
 
-  // Payment Options (UPI QR Zero Fee, Razorpay PG, COD)
-  const [paymentMethod, setPaymentMethod] = useState<"UPI_QR" | "RAZORPAY" | "COD">("UPI_QR");
+  // Payment Options (Razorpay Primary Gateway, Instant UPI QR 0% Fee, COD)
+  const [paymentMethod, setPaymentMethod] = useState<CheckoutPaymentMethod>("RAZORPAY");
   const [upiTransactionId, setUpiTransactionId] = useState("");
-  const [cardNumber, setCardNumber] = useState("");
-  const [cardExpiry, setCardExpiry] = useState("");
-  const [cardCvc, setCardCvc] = useState("");
-  const [cardName, setCardName] = useState("");
-  const [isFlipped, setIsFlipped] = useState(false);
+  const [paymentConfig, setPaymentConfig] = useState<{
+    razorpayConfigured: boolean;
+    mode: "live" | "test" | "sandbox";
+    upiId: string;
+  }>({
+    razorpayConfigured: false,
+    mode: "sandbox",
+    upiId: process.env.NEXT_PUBLIC_UPI_ID || "7554908899@upi",
+  });
+
+  useEffect(() => {
+    fetch("/api/payment/config")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((cfg) => {
+        if (cfg) setPaymentConfig(cfg);
+      })
+      .catch(() => {});
+  }, []);
 
   const [loyaltyData, setLoyaltyData] = useState<any>(null);
   const [applyLoyaltyDiscount, setApplyLoyaltyDiscount] = useState(false);
@@ -165,11 +180,23 @@ export default function CheckoutPage() {
     loadLoyalty();
   }, [session]);
 
-  const subtotal = items.reduce((acc, item) => acc + item.price * item.quantity, 0);
-  const shipping = subtotal >= 999 ? 0 : 99;
-  const loyaltyDiscount = applyLoyaltyDiscount && loyaltyData?.isRewardReady ? 100.00 : 0;
-  const total = Math.max(0, subtotal + shipping - loyaltyDiscount);
-  const businessUpiId = process.env.NEXT_PUBLIC_UPI_ID || "7554908899@upi";
+  const rawSubtotal = items.reduce((acc, item) => acc + item.price * item.quantity, 0);
+  const {
+    subtotal,
+    shipping,
+    codFee,
+    upiDiscount,
+    loyaltyDiscount,
+    total,
+    payableNow,
+    codBalance,
+  } = calculateOrderTotals({
+    subtotal: rawSubtotal,
+    paymentMethod,
+    loyaltyReady: Boolean(loyaltyData?.isRewardReady),
+    applyLoyaltyDiscount,
+  });
+  const businessUpiId = paymentConfig.upiId;
 
   // Load user's saved addresses
   useEffect(() => {
@@ -229,33 +256,52 @@ export default function CheckoutPage() {
         addressId = saved.id;
       }
 
-      // If Razorpay option is selected, initiate Razorpay order & popup
-      if (paymentMethod === "RAZORPAY") {
+      if (paymentMethod === "UPI_QR") {
+        const cleanUtr = upiTransactionId.trim();
+        if (cleanUtr.length < 8 || !/^[A-Za-z0-9_-]{8,40}$/.test(cleanUtr)) {
+          showToast.error("Please enter your 12-digit UPI Transaction / UTR ID after paying.");
+          setLoading(false);
+          return;
+        }
+      }
+
+      let razorpayPayment: {
+        razorpay_order_id: string;
+        razorpay_payment_id: string;
+        razorpay_signature: string;
+      } | null = null;
+
+      // If Razorpay or Partial COD is selected, initiate authoritative server-priced Razorpay order & popup
+      if (paymentMethod === "RAZORPAY" || paymentMethod === "PARTIAL_COD") {
         const rzpRes = await fetch("/api/payment/razorpay", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ amount: total }),
+          body: JSON.stringify({ items, applyLoyaltyDiscount, paymentMethod }),
         });
         if (!rzpRes.ok) {
-          throw new Error("Failed to create Razorpay order");
+          const errBody = await rzpRes.json().catch(() => null);
+          throw new Error(errBody?.error || "Failed to create Razorpay order");
         }
         const rzpOrder = await rzpRes.json();
 
         if (rzpOrder.isSandbox) {
-          showToast.success("Razorpay Sandbox Mode: Simulated online payment approved!");
+          showToast.success("Razorpay Test Mode: Simulated online payment approved!");
         } else {
           const loaded = await loadRazorpayScript();
           if (!loaded || !window.Razorpay) {
             throw new Error("Unable to load Razorpay Checkout SDK");
           }
 
-          await new Promise<void>((resolve, reject) => {
+          razorpayPayment = await new Promise((resolve, reject) => {
             const rzp = new window.Razorpay({
               key: rzpOrder.keyId,
               amount: rzpOrder.amount,
               currency: rzpOrder.currency || "INR",
               name: "Knightos Store",
-              description: "Order Payment",
+              description:
+                paymentMethod === "PARTIAL_COD"
+                  ? `Partial COD Advance (Balance ₹${codBalance.toFixed(2)} on delivery)`
+                  : "Order Payment",
               order_id: rzpOrder.orderId,
               prefill: {
                 name: session.user?.name || `${firstName} ${lastName}`.trim(),
@@ -287,7 +333,7 @@ export default function CheckoutPage() {
                     reject(new Error("Payment verification failed"));
                     return;
                   }
-                  resolve();
+                  resolve(response);
                 } catch (err) {
                   reject(err);
                 }
@@ -309,18 +355,21 @@ export default function CheckoutPage() {
         items, 
         addressId,
         paymentMethod,
-        upiTransactionId: paymentMethod === "UPI_QR" ? upiTransactionId : null,
-        applyLoyaltyDiscount
+        upiTransactionId: paymentMethod === "UPI_QR" ? upiTransactionId.trim() : null,
+        applyLoyaltyDiscount,
+        razorpayPayment,
       });
 
       if (data.success) {
+        setConfirmedOrderId(data.orderId || null);
         setShowCelebration(true);
         clearCart();
       } else {
-        throw new Error("Checkout session failed");
+        throw new Error(data?.error || "Checkout session failed");
       }
     } catch (error: any) {
-      showToast.error(error?.message || "Something went wrong with checkout. Please try again.");
+      const serverMsg = error?.response?.data?.error;
+      showToast.error(serverMsg || error?.message || "Something went wrong with checkout. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -481,7 +530,30 @@ export default function CheckoutPage() {
             </h3>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {/* Option 1: Instant UPI QR (0% Fee) */}
+              {/* Option 1: Razorpay Gateway (Recommended) */}
+              <button
+                type="button"
+                onClick={() => setPaymentMethod("RAZORPAY")}
+                className={cn(
+                  "p-5 rounded-2xl border-2 flex flex-col items-start text-left gap-2 transition-all duration-300 active-scale relative overflow-hidden",
+                  paymentMethod === "RAZORPAY" 
+                    ? "border-primary bg-primary/5 shadow-lg ring-1 ring-primary/30" 
+                    : "border-border hover:border-primary/40"
+                )}
+              >
+                <div className="absolute top-2 right-2 bg-primary/15 text-primary border border-primary/30 text-[8px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full">
+                  RECOMMENDED
+                </div>
+                <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary mt-1">
+                  <CreditCard className="w-4.5 h-4.5" />
+                </div>
+                <div>
+                  <p className="font-sans font-black text-xs uppercase tracking-widest text-foreground">Razorpay Online</p>
+                  <p className="text-[10px] text-muted-foreground mt-0.5">UPI, Cards, Netbanking & Wallets</p>
+                </div>
+              </button>
+
+              {/* Option 2: Instant UPI QR (0% Fee) */}
               <button
                 type="button"
                 onClick={() => setPaymentMethod("UPI_QR")}
@@ -493,54 +565,42 @@ export default function CheckoutPage() {
                 )}
               >
                 <div className="absolute top-2 right-2 bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 text-[8px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full">
-                  0% FEE (FREE)
+                  0% FEE + 2% OFF
                 </div>
                 <div className="w-8 h-8 rounded-full bg-emerald-500/10 flex items-center justify-center text-emerald-500 mt-1">
                   <QrCode className="w-4.5 h-4.5" />
                 </div>
                 <div>
                   <p className="font-sans font-black text-xs uppercase tracking-widest text-foreground">Instant UPI QR</p>
-                  <p className="text-[10px] text-muted-foreground mt-0.5">GPay, PhonePe, Paytm, BHIM (Zero Fees)</p>
+                  <p className="text-[10px] text-muted-foreground mt-0.5">2% Prepaid Discount above ₹499</p>
                 </div>
               </button>
 
-              {/* Option 2: Razorpay Gateway */}
+              {/* Option 3: Partial COD (₹99 Advance via Razorpay, Balance on Delivery) — sole COD option to prevent RTO */}
               <button
                 type="button"
-                onClick={() => setPaymentMethod("RAZORPAY")}
+                disabled={rawSubtotal <= PRICING_RULES.PARTIAL_COD_ADVANCE_AMOUNT}
+                onClick={() => setPaymentMethod("PARTIAL_COD")}
                 className={cn(
-                  "p-5 rounded-2xl border-2 flex flex-col items-start text-left gap-2 transition-all duration-300 active-scale",
-                  paymentMethod === "RAZORPAY" 
-                    ? "border-primary bg-primary/5 shadow-lg ring-1 ring-primary/30" 
+                  "p-5 rounded-2xl border-2 flex flex-col items-start text-left gap-2 transition-all duration-300 active-scale relative overflow-hidden disabled:opacity-50 disabled:cursor-not-allowed",
+                  paymentMethod === "PARTIAL_COD"
+                    ? "border-primary bg-primary/5 shadow-lg ring-1 ring-primary/30"
                     : "border-border hover:border-primary/40"
                 )}
               >
-                <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary">
-                  <CreditCard className="w-4.5 h-4.5" />
+                <div className="absolute top-2 right-2 bg-amber-500/15 text-amber-500 border border-amber-500/30 text-[8px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full">
+                  ₹0 COD FEE
+                </div>
+                <div className="w-8 h-8 rounded-full bg-amber-500/10 flex items-center justify-center text-amber-500 mt-1">
+                  <ShieldCheck className="w-4.5 h-4.5" />
                 </div>
                 <div>
-                  <p className="font-sans font-black text-xs uppercase tracking-widest text-foreground">Razorpay Online</p>
-                  <p className="text-[10px] text-muted-foreground mt-0.5">Cards, Netbanking, UPI & Wallets</p>
-                </div>
-              </button>
-
-              {/* Option 3: COD */}
-              <button
-                type="button"
-                onClick={() => setPaymentMethod("COD")}
-                className={cn(
-                  "p-5 rounded-2xl border-2 flex flex-col items-start text-left gap-2 transition-all duration-300 active-scale",
-                  paymentMethod === "COD" 
-                    ? "border-primary bg-primary/5 shadow-lg ring-1 ring-primary/30" 
-                    : "border-border hover:border-primary/40"
-                )}
-              >
-                <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary">
-                  <Truck className="w-4.5 h-4.5" />
-                </div>
-                <div>
-                  <p className="font-sans font-black text-xs uppercase tracking-widest text-foreground">Cash on Delivery</p>
-                  <p className="text-[10px] text-muted-foreground mt-0.5">Pay in cash upon package delivery</p>
+                  <p className="font-sans font-black text-xs uppercase tracking-widest text-foreground">
+                    Partial COD
+                  </p>
+                  <p className="text-[10px] text-muted-foreground mt-0.5">
+                    Pay ₹{PRICING_RULES.PARTIAL_COD_ADVANCE_AMOUNT} now, rest on delivery
+                  </p>
                 </div>
               </button>
             </div>
@@ -556,7 +616,7 @@ export default function CheckoutPage() {
                     <h4 className="text-lg font-black uppercase tracking-tight text-foreground">Scan & Pay via UPI QR</h4>
                   </div>
                   <Badge className="bg-emerald-500 text-black font-black text-[9px] uppercase tracking-wider px-2.5 py-1">
-                    Bill Savings: ₹0 Gateway Fees
+                    {upiDiscount > 0 ? `Saved ₹${upiDiscount} (2% Off)` : "₹0 Gateway Fees"}
                   </Badge>
                 </div>
 
@@ -564,12 +624,12 @@ export default function CheckoutPage() {
                   {/* Dynamic QR Code Display */}
                   <div className="flex flex-col items-center justify-center p-4 bg-white rounded-2xl shadow-lg border border-emerald-500/20 text-center space-y-2 max-w-[240px] mx-auto">
                     <img 
-                      src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(`upi://pay?pa=${businessUpiId}&pn=Knightos%20Store&am=${total}&cu=INR&tn=Knightos%20Order`)}`}
+                      src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(`upi://pay?pa=${businessUpiId}&pn=Knightos%20Store&am=${total.toFixed(2)}&cu=INR&tn=Knightos%20Order`)}`}
                       alt="Knightos Instant UPI QR Code"
                       className="w-44 h-44 object-contain rounded-lg"
                     />
                     <div className="text-[10px] font-mono font-black text-slate-800 tracking-wider uppercase">
-                      SCAN WITH ANY UPI APP
+                      SCAN & PAY ₹{total.toFixed(2)}
                     </div>
                   </div>
 
@@ -579,25 +639,25 @@ export default function CheckoutPage() {
                       <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Pay Directly With Your App:</p>
                       <div className="grid grid-cols-2 gap-2">
                         <a 
-                          href={`upi://pay?pa=${businessUpiId}&pn=Knightos%20Store&am=${total}&cu=INR&tn=Knightos%20Order`}
+                          href={`upi://pay?pa=${businessUpiId}&pn=Knightos%20Store&am=${total.toFixed(2)}&cu=INR&tn=Knightos%20Order`}
                           className="flex items-center justify-center gap-2 p-2.5 rounded-xl bg-card border border-border hover:border-emerald-500/50 text-xs font-bold transition-all hover:scale-105 active-scale"
                         >
                           <Smartphone className="w-3.5 h-3.5 text-emerald-500" /> Google Pay
                         </a>
                         <a 
-                          href={`upi://pay?pa=${businessUpiId}&pn=Knightos%20Store&am=${total}&cu=INR&tn=Knightos%20Order`}
+                          href={`upi://pay?pa=${businessUpiId}&pn=Knightos%20Store&am=${total.toFixed(2)}&cu=INR&tn=Knightos%20Order`}
                           className="flex items-center justify-center gap-2 p-2.5 rounded-xl bg-card border border-border hover:border-emerald-500/50 text-xs font-bold transition-all hover:scale-105 active-scale"
                         >
                           <Smartphone className="w-3.5 h-3.5 text-purple-500" /> PhonePe
                         </a>
                         <a 
-                          href={`upi://pay?pa=${businessUpiId}&pn=Knightos%20Store&am=${total}&cu=INR&tn=Knightos%20Order`}
+                          href={`upi://pay?pa=${businessUpiId}&pn=Knightos%20Store&am=${total.toFixed(2)}&cu=INR&tn=Knightos%20Order`}
                           className="flex items-center justify-center gap-2 p-2.5 rounded-xl bg-card border border-border hover:border-emerald-500/50 text-xs font-bold transition-all hover:scale-105 active-scale"
                         >
                           <Smartphone className="w-3.5 h-3.5 text-blue-500" /> Paytm
                         </a>
                         <a 
-                          href={`upi://pay?pa=${businessUpiId}&pn=Knightos%20Store&am=${total}&cu=INR&tn=Knightos%20Order`}
+                          href={`upi://pay?pa=${businessUpiId}&pn=Knightos%20Store&am=${total.toFixed(2)}&cu=INR&tn=Knightos%20Order`}
                           className="flex items-center justify-center gap-2 p-2.5 rounded-xl bg-card border border-border hover:border-emerald-500/50 text-xs font-bold transition-all hover:scale-105 active-scale"
                         >
                           <Smartphone className="w-3.5 h-3.5 text-orange-500" /> BHIM UPI
@@ -607,16 +667,47 @@ export default function CheckoutPage() {
 
                     <div className="space-y-2 pt-2 border-t border-border/40">
                       <Label htmlFor="upiTransactionId" className="text-xs font-black uppercase tracking-widest text-muted-foreground">
-                        UPI Reference / UTR No. (Optional)
+                        UPI Reference / UTR No. (Required)
                       </Label>
                       <Input
                         id="upiTransactionId"
-                        placeholder="e.g. 423456789012"
+                        required={paymentMethod === "UPI_QR"}
+                        minLength={8}
+                        placeholder="Enter 12-digit UTR (e.g. 423456789012)"
                         value={upiTransactionId}
                         onChange={(e) => setUpiTransactionId(e.target.value)}
                         className="bg-background/80 border-border h-11 focus-visible:ring-emerald-500/40 rounded-xl font-mono text-xs"
                       />
                     </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Partial COD Explanation Card */}
+            {paymentMethod === "PARTIAL_COD" && (
+              <div className="p-6 rounded-2xl border border-amber-500/30 bg-amber-500/5 space-y-3 shadow-lg">
+                <div className="flex items-center justify-between">
+                  <div className="space-y-1">
+                    <span className="text-[9px] font-black uppercase tracking-widest text-amber-500 flex items-center gap-1.5 font-mono">
+                      <ShieldCheck className="w-3.5 h-3.5" /> SMART PARTIAL COD • ₹0 EXTRA FEE
+                    </span>
+                    <h4 className="text-lg font-black uppercase tracking-tight text-foreground">
+                      Pay ₹{payableNow.toFixed(0)} Now, Balance on Delivery
+                    </h4>
+                  </div>
+                  <Badge className="bg-amber-500 text-black font-black text-[9px] uppercase tracking-wider px-2.5 py-1">
+                    Save ₹49 Fee
+                  </Badge>
+                </div>
+                <div className="grid grid-cols-2 gap-3 text-xs font-bold pt-1">
+                  <div className="rounded-xl border border-border bg-background/80 p-3">
+                    <p className="text-[10px] uppercase text-muted-foreground">Pay Now (Razorpay)</p>
+                    <p className="text-lg font-mono font-black text-primary">₹{payableNow.toLocaleString("en-IN")}</p>
+                  </div>
+                  <div className="rounded-xl border border-border bg-background/80 p-3">
+                    <p className="text-[10px] uppercase text-muted-foreground">Due on Delivery</p>
+                    <p className="text-lg font-mono font-black text-foreground">₹{codBalance.toLocaleString("en-IN")}</p>
                   </div>
                 </div>
               </div>
@@ -628,14 +719,21 @@ export default function CheckoutPage() {
                 <div className="flex items-center justify-between">
                   <div className="space-y-1">
                     <span className="text-[9px] font-black uppercase tracking-widest text-primary flex items-center gap-1.5 font-mono">
-                      <ShieldCheck className="w-3.5 h-3.5" /> OFFICIAL ONLINE GATEWAY
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                      {paymentConfig.mode === "live"
+                        ? "LIVE RAZORPAY GATEWAY"
+                        : paymentConfig.mode === "test"
+                          ? "RAZORPAY TEST MODE"
+                          : "RAZORPAY SANDBOX READY"}
                     </span>
                     <h4 className="text-lg font-black uppercase tracking-tight text-foreground">Razorpay Checkout Hub</h4>
                   </div>
                   <span className="text-[10px] font-mono text-muted-foreground uppercase">256-BIT ENCRYPTED</span>
                 </div>
                 <p className="text-xs text-muted-foreground font-sans leading-relaxed">
-                  Upon clicking complete order, the official Razorpay checkout portal will launch supporting Credit/Debit Cards, Netbanking (SBI, HDFC, ICICI, Axis), Paytm Wallets, and EMI options.
+                  {paymentConfig.razorpayConfigured
+                    ? "Clicking Complete Order opens the official Razorpay popup supporting UPI (GPay, PhonePe, Paytm), Credit/Debit Cards, Netbanking, and Wallets."
+                    : "Running in instant Test Sandbox until Razorpay Key ID & Secret are added in Admin Settings -> Razorpay Payment Gateway."}
                 </p>
               </div>
             )}
@@ -663,7 +761,7 @@ export default function CheckoutPage() {
 
           <div className="flex items-center justify-center gap-2 text-muted-foreground text-[10px] font-black uppercase tracking-widest">
             <ShieldCheck className="w-4.5 h-4.5 text-green-500" />
-            100% SECURE DUMMY SANDBOX CHECKOUT
+            256-BIT ENCRYPTED CHECKOUT • ALL TAXES INCLUDED
           </div>
         </form>
 
@@ -693,45 +791,95 @@ export default function CheckoutPage() {
               ))}
             </div>
 
-            <div className="mt-8 pt-6 border-t border-border/60 space-y-4 text-xs font-bold uppercase tracking-wider">
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Subtotal</span>
-                <span className="font-mono text-foreground">₹{subtotal.toLocaleString("en-IN")}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Shipping</span>
-                <span className="font-mono text-foreground">{shipping === 0 ? "FREE" : `₹${shipping.toLocaleString("en-IN")}`}</span>
-              </div>
-              {shipping === 0 && (
-                <p className="text-[9px] text-green-500 font-black uppercase tracking-widest">🎉 Free shipping applied to order!</p>
-              )}
+            {(() => {
+              const baseDelivery = subtotal > 0 ? PRICING_RULES.STANDARD_SHIPPING_FEE : 0;
+              const freeDeliverySavings = shipping === 0 && subtotal > 0 ? baseDelivery : 0;
+              const grossTotal = subtotal + baseDelivery + codFee;
+              const fmtInr = (v: number) =>
+                `₹${v.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-              {/* Loyalty reward discount display */}
-              {loyaltyData?.isRewardReady && (
-                <div className="flex items-center justify-between p-3 rounded-xl bg-primary/10 border border-primary/20 text-primary">
-                  <div className="flex flex-col gap-0.5">
-                    <span className="font-black text-[10px]">🎁 LOYALTY CASHBACK ACTIVE</span>
-                    <span className="text-[8px] text-primary/80 lowercase tracking-normal">Applying ₹100 cashback reward to checkout</span>
+              return (
+                <div className="mt-8 pt-6 border-t border-border/60 space-y-2.5 text-sm">
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Items:</span>
+                    <span className="font-mono text-foreground">{fmtInr(subtotal)}</span>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      id="applyLoyalty"
-                      checked={applyLoyaltyDiscount}
-                      onChange={(e) => setApplyLoyaltyDiscount(e.target.checked)}
-                      className="w-4 h-4 accent-primary cursor-pointer"
-                    />
-                    <span className="font-mono text-sm font-black">-₹{loyaltyDiscount.toLocaleString("en-IN")}</span>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Delivery:</span>
+                    <span className="font-mono text-foreground">{fmtInr(baseDelivery)}</span>
                   </div>
+                  {(codFee > 0 || paymentMethod === "PARTIAL_COD") && (
+                    <div className="flex justify-between">
+                      <span className="text-blue-600 dark:text-blue-400">
+                        {paymentMethod === "PARTIAL_COD"
+                          ? "Cash/Pay on Delivery fee (Waived)"
+                          : "Cash/Pay on Delivery fee"}
+                      </span>
+                      <span className="font-mono text-foreground">{fmtInr(codFee)}</span>
+                    </div>
+                  )}
+
+                  <div className="flex justify-between pt-2 border-t border-border/40 font-semibold">
+                    <span className="text-foreground">Total:</span>
+                    <span className="font-mono text-foreground">{fmtInr(grossTotal)}</span>
+                  </div>
+
+                  {freeDeliverySavings > 0 && (
+                    <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-medium">
+                      <span>FREE Delivery</span>
+                      <span className="font-mono">-{fmtInr(freeDeliverySavings)}</span>
+                    </div>
+                  )}
+                  {upiDiscount > 0 && (
+                    <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-medium">
+                      <span>UPI 2% Prepaid Discount</span>
+                      <span className="font-mono">-{fmtInr(upiDiscount)}</span>
+                    </div>
+                  )}
+
+                  {/* Loyalty reward discount display */}
+                  {loyaltyData?.isRewardReady && (
+                    <div className="flex items-center justify-between p-3 mt-2 rounded-xl bg-primary/10 border border-primary/20 text-primary">
+                      <div className="flex flex-col gap-0.5">
+                        <span className="font-black text-[10px]">🎁 LOYALTY CASHBACK ACTIVE</span>
+                        <span className="text-[10px] text-primary/80">Apply ₹100 cashback reward</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          id="applyLoyalty"
+                          checked={applyLoyaltyDiscount}
+                          onChange={(e) => setApplyLoyaltyDiscount(e.target.checked)}
+                          className="w-4 h-4 accent-primary cursor-pointer"
+                        />
+                        <span className="font-mono text-sm font-black">-{fmtInr(loyaltyDiscount)}</span>
+                      </div>
+                    </div>
+                  )}
+
+                  <Separator className="bg-border/60 my-2" />
+                  <div className="flex justify-between text-lg font-black text-foreground">
+                    <span>Order Total:</span>
+                    <span className="text-primary font-mono">{fmtInr(total)}</span>
+                  </div>
+                  {paymentMethod === "PARTIAL_COD" && (
+                    <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 space-y-1.5 text-xs font-bold mt-2">
+                      <div className="flex justify-between text-amber-600 dark:text-amber-400">
+                        <span>Advance Now (Razorpay)</span>
+                        <span className="font-mono">{fmtInr(payableNow)}</span>
+                      </div>
+                      <div className="flex justify-between text-foreground">
+                        <span>Balance on Delivery (COD)</span>
+                        <span className="font-mono">{fmtInr(codBalance)}</span>
+                      </div>
+                    </div>
+                  )}
+                  <p className="text-[10px] text-muted-foreground font-medium text-right">
+                    Inclusive of all taxes (GST)
+                  </p>
                 </div>
-              )}
-
-              <Separator className="bg-border/60" />
-              <div className="flex justify-between text-lg font-black text-foreground">
-                <span>Total</span>
-                <span className="text-primary font-mono">₹{total.toLocaleString("en-IN")}</span>
-              </div>
-            </div>
+              );
+            })()}
           </Card>
         </div>
       </div>
@@ -759,6 +907,22 @@ export default function CheckoutPage() {
               </div>
 
               <div className="p-4 rounded-2xl bg-zinc-900/60 border border-zinc-850 text-left space-y-2.5 text-xs font-mono">
+                {confirmedOrderId && (
+                  <div className="flex justify-between items-center gap-2">
+                    <span className="text-zinc-500">ORDER ID //</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(confirmedOrderId);
+                        showToast.success("Order ID copied");
+                      }}
+                      className="text-white font-black hover:text-primary truncate"
+                      title="Click to copy Order ID"
+                    >
+                      {confirmedOrderId}
+                    </button>
+                  </div>
+                )}
                 <div className="flex justify-between">
                   <span className="text-zinc-500">PAYMENT TYPE //</span>
                   <span className="text-foreground font-black">{paymentMethod}</span>
@@ -775,15 +939,29 @@ export default function CheckoutPage() {
                 )}
               </div>
 
-              <div className="pt-2">
+              <div className="pt-2 flex flex-col gap-2">
+                {confirmedOrderId && (
+                  <Button
+                    asChild
+                    className="w-full h-12 bg-primary hover:bg-primary/95 text-white font-bold rounded-xl active-scale"
+                  >
+                    <Link href={`/track-order?orderId=${confirmedOrderId}`}>
+                      Track Order Live
+                    </Link>
+                  </Button>
+                )}
                 <Button
+                  variant={confirmedOrderId ? "outline" : "default"}
                   onClick={() => {
                     setShowCelebration(false);
                     router.push("/profile");
                   }}
-                  className="w-full h-12 bg-primary hover:bg-primary/95 text-white font-bold rounded-xl active-scale"
+                  className={cn(
+                    "w-full h-11 font-bold rounded-xl active-scale",
+                    !confirmedOrderId && "bg-primary hover:bg-primary/95 text-white h-12"
+                  )}
                 >
-                  Track Order & Progress
+                  View Profile & Orders
                 </Button>
               </div>
             </motion.div>

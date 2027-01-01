@@ -26,10 +26,10 @@ export const useWishlist = create<WishlistStore>()(
 
         if (existingItem) {
           set({ items: currentItems.filter((item) => item.id !== data.id) });
-          toast.info("Removed from wishlist");
+          toast.info("Removed from favorites");
         } else {
           set({ items: [...currentItems, data] });
-          toast.success("Added to wishlist");
+          toast.success("Added to favorites");
         }
       },
       removeItem: (id: string) => {

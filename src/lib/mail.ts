@@ -281,7 +281,19 @@ export async function sendUserOrderStatusEmail(orderId: string, status: string) 
     const smtpPass = process.env.SMTP_PASSWORD ? process.env.SMTP_PASSWORD.replace(/\s+/g, "") : undefined;
     const smtpFrom = process.env.SMTP_FROM || "Knightos <noreply@knightos.com>";
 
-    const emailSubject = `🎉 Your Order #${order.id} is now ${status.toLowerCase()}!`;
+    const statusLabel = status.replace(/_/g, " ").toUpperCase();
+    const emailSubject = `Order #${order.id} — ${statusLabel}${order.trackingNumber ? ` (AWB: ${order.trackingNumber})` : ""}`;
+    const courierBlockHtml =
+      order.courierName || order.trackingNumber || order.currentLocation
+        ? `
+                <div style="background-color: #FFFBEB; padding: 18px 20px; border-radius: 8px; border: 1px solid #F6AD55; margin-bottom: 24px;">
+                  <h4 style="color: #C05621; margin: 0 0 8px 0; font-size: 13px; font-weight: 800; text-transform: uppercase;">Courier &amp; Delivery Tracking</h4>
+                  ${order.courierName ? `<p style="color: #1A202C; margin: 0 0 4px 0; font-size: 14px;"><strong>Courier Partner:</strong> ${order.courierName}</p>` : ""}
+                  ${order.trackingNumber ? `<p style="color: #1A202C; margin: 0 0 4px 0; font-size: 14px;"><strong>AWB / Tracking ID:</strong> <span style="font-family: monospace;">${order.trackingNumber}</span></p>` : ""}
+                  ${order.currentLocation ? `<p style="color: #1A202C; margin: 0; font-size: 14px;"><strong>Current Location:</strong> ${order.currentLocation}</p>` : ""}
+                </div>
+        `
+        : "";
 
     const emailHtml = `
       <!DOCTYPE html>
@@ -297,7 +309,7 @@ export async function sendUserOrderStatusEmail(orderId: string, status: string) 
             <tr>
               <td style="background: linear-gradient(135deg, #DD6B20 0%, #ED8936 100%); padding: 32px 24px; text-align: center;">
                 <h1 style="color: #FFFFFF; margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.5px; text-transform: uppercase;">Knightos Store</h1>
-                <p style="color: #FEEBC8; margin: 8px 0 0 0; font-size: 14px; font-weight: 600;">ORDER CONFIRMED &amp; PROCESSING</p>
+                <p style="color: #FEEBC8; margin: 8px 0 0 0; font-size: 14px; font-weight: 600;">ORDER STATUS: ${statusLabel}</p>
               </td>
             </tr>
             
@@ -305,7 +317,8 @@ export async function sendUserOrderStatusEmail(orderId: string, status: string) 
             <tr>
               <td style="padding: 32px 24px;">
                 <h2 style="color: #1A202C; margin: 0 0 8px 0; font-size: 20px; font-weight: 700;">Hello ${customerName},</h2>
-                <p style="color: #4A5568; font-size: 15px; line-height: 1.6; margin: 0 0 24px 0;">Great news! Your order has been reviewed by our admin and is now **being processed**. We are preparing your premium items for shipment. Here are your order details:</p>
+                <p style="color: #4A5568; font-size: 15px; line-height: 1.6; margin: 0 0 24px 0;">Your order status has been updated to <strong>${statusLabel}</strong>. Here are your latest order and courier details:</p>
+                ${courierBlockHtml}
                 
                 <h3 style="color: #1A202C; margin: 0 0 16px 0; font-size: 16px; font-weight: 700; border-bottom: 1px solid #E2E8F0; padding-bottom: 8px;">Order Summary (ID: #${order.id})</h3>
                 

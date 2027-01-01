@@ -7,6 +7,7 @@ import {
   DEFAULT_BACKGROUND_CONFIG,
   DEFAULT_CAMERA_CONFIG,
   DEFAULT_LIGHTING_CONFIG,
+  DEFAULT_NECK_LABEL,
   FABRIC_PRESETS,
   FabricTypeId,
   LightingPresetId,
@@ -82,6 +83,8 @@ const DEFAULT_MAT: StudioMaterialConfig = {
   bumpScale: 0.018,
   sheen: 0.12,
   washIntensity: 0,
+  wrinkles: "subtle",
+  neckLabel: DEFAULT_NECK_LABEL,
 };
 
 function takeSnapshot(state: StudioState): StudioSnapshot {
@@ -146,6 +149,8 @@ export const useStudioStore = create<StudioState>((set, get) => ({
             bumpScale: preset.bumpScale,
             sheen: preset.sheen,
             washIntensity: preset.washContrast,
+            wrinkles: "subtle",
+            neckLabel: state.materialConfig.neckLabel || DEFAULT_NECK_LABEL,
           },
       layers: preserveLayers ? state.layers : [],
       selectedLayerId: preserveLayers ? state.selectedLayerId : null,
@@ -180,6 +185,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       future: [],
       fabricType: fabric,
       materialConfig: {
+        ...state.materialConfig,
         roughness: preset.roughness,
         bumpScale: preset.bumpScale,
         sheen: preset.sheen,

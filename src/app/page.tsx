@@ -1,6 +1,9 @@
+import fs from "fs";
+import path from "path";
 import { ForumStyleHero } from "@/components/ForumStyleHero";
+import { HeroAmbientAudio } from "@/components/HeroAmbientAudio";
 import { NewDropsCarousel } from "@/components/NewDropsCarousel";
-import { FitPlayground } from "@/components/FitPlayground";
+import { ShowrailRack } from "@/components/ShowrailRack";
 import { KnightosCinematicIntro } from "@/components/KnightosCinematicIntro";
 import { ArrowUpRight, ChevronRight } from "lucide-react";
 import Link from "next/link";
@@ -16,33 +19,43 @@ export const dynamic = "force-dynamic";
 
 export default async function Home() {
   const dbProducts = await getCachedProducts();
+  const hasHeroAudio = fs.existsSync(
+    path.join(process.cwd(), "public", "audio", "hero-theme.mp3")
+  );
 
   const flagshipStores = [
     {
       name: "Knightos Flagship Boutique",
       location: "Studio & Retail Space, Upper Ground Floor",
-      phone: "+91 9958958313",
       image: "/bluorng/knightos_store_real.jpg",
       mapUrl: "https://maps.google.com/?q=Knightos+Store"
-    },
-    {
-      name: "Delhi (Ambience Mall, Vasant Kunj)",
-      location: "Retail Space UG-19, Upper Ground Floor, Ambience Mall, Vasant Kunj, New Delhi 110070",
-      phone: "+91 9958958313",
-      image: "/bluorng/store_delhi.jpg",
-      mapUrl: "https://maps.google.com/?q=Ambience+Mall+Vasant+Kunj"
-    },
-    {
-      name: "Gurugram (DLF Summit Plaza)",
-      location: "GC11, Ground Floor, DLF Summit Plaza, Sector 54, Gurugram, Haryana 122009",
-      phone: "+91 9958952988",
-      image: "/bluorng/store_gurugram.jpg",
-      mapUrl: "https://maps.google.com/?q=DLF+Summit+Plaza"
     }
   ];
 
+  const featuredDrops = dbProducts
+    .filter((p) => p.isFeatured)
+    .map((p) => {
+      const stockSizes =
+        p.stockGroup?.items?.map((i) => i.size?.name) ||
+        p.stocks?.map((s) => s.size?.name) ||
+        [];
+      const uniqueSizes = Array.from(
+        new Set(stockSizes.filter((s): s is string => Boolean(s)))
+      );
+      return {
+        id: p.id,
+        name: p.name,
+        price: Number(p.price),
+        images: p.images && p.images.length > 0 ? p.images : ["/bluorng/drop_1.jpg"],
+        category: p.category?.name || "Streetwear",
+        badge: "New Drop",
+        sizes: uniqueSizes.length > 0 ? uniqueSizes : ["S", "M", "L", "XL"],
+        href: `/shop/${p.id}`,
+      };
+    });
+
   return (
-    <div className="flex flex-col gap-14 md:gap-20 pb-0 overflow-x-hidden pt-[100px] md:pt-[110px]">
+    <div className="flex flex-col gap-12 sm:gap-14 md:gap-20 pb-0 w-full overflow-x-clip pt-[82px] sm:pt-[90px] md:pt-[98px]">
       {/* Scroll Progress Indicator */}
       <ScrollProgress />
 
@@ -52,17 +65,33 @@ export default async function Home() {
       {/* 1. Hero - Forum Style */}
       <ForumStyleHero />
 
+      {/* Seamless scroll-aware ambient music (uses public/audio/hero-theme.mp3 if present, else live infinite F-minor synth) */}
+      <HeroAmbientAudio
+        src={hasHeroAudio ? "/audio/hero-theme.mp3" : undefined}
+        heroVolume={0.65}
+        scrolledVolume={0.25}
+        crossfadeSec={2.6}
+      />
+
       {/* 2. New Drops Carousel */}
       <ScrollReveal delay={0.1}>
-        <NewDropsCarousel />
+        <NewDropsCarousel products={featuredDrops} />
       </ScrollReveal>
 
-      {/* 3. Streetwear Fit Playground */}
-      <ScrollReveal delay={0.2} direction="up">
-        <FitPlayground />
+      {/* 2.5. Interactive Showrail Rack */}
+      <ScrollReveal delay={0.15} direction="up">
+        <ShowrailRack
+          products={dbProducts.map((p) => ({
+            id: p.id,
+            name: p.name,
+            price: Number(p.price),
+            images: p.images,
+            category: p.category ? { name: p.category.name } : null,
+          }))}
+        />
       </ScrollReveal>
 
-      {/* 4. Curated Silhouettes grid */}
+      {/* 3. Curated Silhouettes grid */}
       <ScrollReveal delay={0.3} direction="up">
         <section className="w-full px-3 md:px-5 lg:px-6">
           <div className="w-full">
@@ -81,7 +110,7 @@ export default async function Home() {
               </div>
               <Link
                 href="/collections"
-                className="text-xs md:text-sm font-semibold text-primary hover:underline flex items-center gap-1"
+                className="text-xs md:text-sm font-semibold text-primary hover:underline flex items-center gap-1 shrink-0 whitespace-nowrap"
               >
                 All collections <ChevronRight className="w-3.5 h-3.5" />
               </Link>
@@ -145,7 +174,7 @@ export default async function Home() {
                 </h2>
                 <p className="text-xs text-muted-foreground mt-0.5">Visit our flagship boutiques to experience the heavy fabrics and tailoring in person.</p>
               </div>
-              <Link href="/stores" className="text-xs md:text-sm font-semibold text-primary hover:underline flex items-center gap-1">
+              <Link href="/stores" className="text-xs md:text-sm font-semibold text-primary hover:underline flex items-center gap-1 shrink-0 whitespace-nowrap">
                 All locations <ChevronRight className="w-3.5 h-3.5" />
               </Link>
             </div>
@@ -191,9 +220,6 @@ export default async function Home() {
                         >
                           Get Direction <ArrowUpRight className="w-3.5 h-3.5" />
                         </a>
-                        <span className="text-xs text-muted-foreground font-mono">
-                          {store.phone}
-                        </span>
                       </div>
                     </div>
                   </div>
@@ -301,19 +327,22 @@ export default async function Home() {
               </span>
             </div>
 
-            <div className="flex flex-wrap items-center justify-center gap-4 text-xs font-semibold text-muted-foreground">
-              <span className="text-foreground">Popular searches:</span>
+            <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 sm:gap-4 text-xs font-semibold text-muted-foreground">
+              <span className="text-foreground w-full sm:w-auto text-center">Popular searches:</span>
               {[
                 { href: "/shop?category=t-shirts", label: "Men's Oversized Tees" },
                 { href: "/shop?category=hoodies", label: "Heavyweight Hoodies" },
                 { href: "/collections", label: "Autumn/Winter Drops" },
                 { href: "/custom-design", label: "Custom Men's Blanks" },
               ].map((link, i, arr) => (
-                <span key={link.href} className="flex items-center gap-4">
-                  <Link href={link.href} className="hover:text-foreground transition-colors">
+                <span key={link.href} className="flex items-center gap-3 sm:gap-4">
+                  <Link
+                    href={link.href}
+                    className="rounded-full bg-background/70 px-3 py-1 sm:rounded-none sm:bg-transparent sm:p-0 border border-border/40 sm:border-none hover:text-foreground transition-colors whitespace-nowrap"
+                  >
                     {link.label}
                   </Link>
-                  {i < arr.length - 1 && <span className="opacity-25">|</span>}
+                  {i < arr.length - 1 && <span className="hidden sm:inline opacity-25">|</span>}
                 </span>
               ))}
             </div>

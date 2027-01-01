@@ -32,6 +32,16 @@ export async function GET(req: Request) {
           },
       include: {
         category: true,
+        stockGroup: {
+          include: {
+            items: {
+              include: {
+                color: true,
+                size: true,
+              },
+            },
+          },
+        },
         stocks: {
           include: {
             color: true,
@@ -60,7 +70,7 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
-    const { name, description, price, categoryName, inventory, image, images, colors, sizes, isFeatured } = body;
+    const { name, description, price, categoryName, inventory, image, images, colors, sizes, isFeatured, stockGroupId } = body;
 
     if (!name || !description || !price || !categoryName) {
       return new NextResponse("Missing required fields", { status: 400 });
@@ -124,11 +134,26 @@ export async function POST(req: Request) {
             : [],
         categoryId: category.id,
         isFeatured: !!isFeatured,
-        stocks: {
-          create: stockEntries,
-        },
+        stockGroupId: stockGroupId ? String(stockGroupId) : null,
+        ...(!stockGroupId && stockEntries.length > 0
+          ? {
+              stocks: {
+                create: stockEntries,
+              },
+            }
+          : {}),
       },
       include: {
+        stockGroup: {
+          include: {
+            items: {
+              include: {
+                color: true,
+                size: true,
+              },
+            },
+          },
+        },
         stocks: {
           include: {
             color: true,

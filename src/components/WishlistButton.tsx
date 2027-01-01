@@ -1,6 +1,6 @@
 "use client";
 
-import { Bookmark } from "lucide-react";
+import { Heart } from "lucide-react";
 import { useWishlist } from "@/hooks/use-wishlist";
 import { cn } from "@/lib/utils";
 import { useEffect, useState } from "react";
@@ -39,19 +39,20 @@ export function WishlistButton({ product, className }: WishlistButtonProps) {
   return (
     <button
       onClick={handleToggle}
-      aria-label={isWishlisted ? "Remove from wishlist" : "Add to wishlist"}
+      aria-label={isWishlisted ? "Remove from favorites" : "Add to favorites"}
+      title={isWishlisted ? "Remove from favorites" : "Save to favorites"}
       className={cn(
         "p-2 rounded-full transition-all duration-300 active:scale-90",
         isWishlisted
-          ? "bg-foreground text-background shadow-md"
-          : "bg-black/20 hover:bg-black/40 text-white backdrop-blur-sm",
+          ? "bg-white text-red-500 shadow-md dark:bg-[#1A1A20]"
+          : "bg-black/25 hover:bg-black/45 text-white backdrop-blur-sm",
         className
       )}
     >
-      <Bookmark
+      <Heart
         className={cn(
           "w-4 h-4 transition-transform",
-          isWishlisted ? "fill-current scale-105" : ""
+          isWishlisted ? "fill-red-500 scale-105" : ""
         )}
         strokeWidth={2}
       />

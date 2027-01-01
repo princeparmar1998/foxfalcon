@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { getSessionOrJwt } from "@/lib/jwt-auth";
 import { db } from "@/lib/db";
 
@@ -34,6 +35,8 @@ export async function POST(
       },
     });
 
+    revalidateTag("products");
+    revalidateTag(`product-${params.id}`);
     return NextResponse.json(product);
   } catch (error) {
     console.error("[PRODUCT_RESTORE]", error);

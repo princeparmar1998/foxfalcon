@@ -6,6 +6,10 @@ import {
   Heart,
   ShoppingBag,
   ChevronLeft,
+  ChevronRight,
+  ChevronDown,
+  ArrowRight,
+  Share2,
   Star,
   Truck,
   Plus,
@@ -36,10 +40,11 @@ import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { useCart } from "@/hooks/use-cart";
 import { useWishlist } from "@/hooks/use-wishlist";
+import { useQueryClient } from "@tanstack/react-query";
+import { invalidateReviewCaches, useProductReviewsQuery } from "@/hooks/use-queries";
 import { reviewsApi } from "@/lib/api";
 import { showToast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
-import VirtualTryOnModal from "@/components/VirtualTryOnModal";
 import { ProductCard } from "@/components/ProductCard";
 
 interface ProductDetailClientProps {
@@ -47,6 +52,54 @@ interface ProductDetailClientProps {
   initialReviews: any[];
   recommendations: any[];
   params: { id: string };
+}
+
+const COLOR_NAME_MAP: Record<string, string> = {
+  "deep navy": "#1B2A4A",
+  "navy blue": "#1E3A5F",
+  "navy": "#1E3A5F",
+  "off white": "#F5F2EB",
+  "ivory": "#F8F5EF",
+  "cream": "#EFE6D5",
+  "sand": "#D8CBB8",
+  "beige": "#D9CCB8",
+  "charcoal": "#2B2D31",
+  "carbon black": "#1A1A1E",
+  "jet black": "#0F0F12",
+  "matte black": "#1C1C20",
+  "obsidian": "#111216",
+  "ivory white": "#FAF7F0",
+  "pure white": "#FFFFFF",
+  "warm sand": "#D8CBB8",
+  "midnight": "#181C26",
+  "slate blue": "#4A6278",
+  "emerald": "#1B5E3F",
+  "coral": "#E06D6D",
+  "dusty purple": "#7D6B8E",
+  "olive green": "#556B2F",
+  "forest green": "#1E4229",
+  "alpine moss": "#1E4229",
+  "sage green": "#7E9480",
+  "sky blue": "#38BDF8",
+  "royal blue": "#2563EB",
+  "wine": "#5B1221",
+  "burgundy": "#6E1326",
+  "maroon": "#6E1326",
+  "rust": "#B7472A",
+  "terracotta": "#C85A32",
+  "heather grey": "#9CA3AF",
+  "ash grey": "#B2B7BD",
+  "grey": "#6B7280",
+  "gray": "#6B7280",
+  "white": "#FFFFFF",
+  "black": "#111114",
+};
+
+function resolveSwatchColor(name: string): string {
+  const key = name.trim().toLowerCase();
+  if (COLOR_NAME_MAP[key]) return COLOR_NAME_MAP[key];
+  if (key.startsWith("#") || key.startsWith("rgb")) return key;
+  return key.replace(/\s+/g, "");
 }
 
 export default function ProductDetailClient({
@@ -65,8 +118,9 @@ export default function ProductDetailClient({
   const [quantity, setQuantity] = useState(1);
   const [selectedImage, setSelectedImage] = useState(0);
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
-  const [tryOnOpen, setTryOnOpen] = useState(false);
+  const [shippingOpen, setShippingOpen] = useState(false);
   const [recommendations, setRecommendations] = useState<any[]>(initialRecommendations);
+  const thumbStripRef = useRef<HTMLDivElement>(null);
   const [galleryHovered, setGalleryHovered] = useState(false);
   const [showStickyBar, setShowStickyBar] = useState(false);
   const addToCartRef = useRef<HTMLDivElement>(null);
@@ -77,8 +131,10 @@ export default function ProductDetailClient({
   const [checkingPincode, setCheckingPincode] = useState(false);
 
   const { data: session } = useSession();
-  const [reviews, setReviews] = useState<any[]>(initialReviews);
-  const [loadingReviews, setLoadingReviews] = useState(false);
+  const queryClient = useQueryClient();
+  const reviewsQuery = useProductReviewsQuery(params.id, initialReviews);
+  const reviews: any[] = reviewsQuery.data ?? initialReviews;
+  const loadingReviews = reviewsQuery.isFetching;
 
   const [ratingInput, setRatingInput] = useState(5);
   const [commentInput, setCommentInput] = useState("");
@@ -87,15 +143,8 @@ export default function ProductDetailClient({
   const [isReviewFormOpen, setIsReviewFormOpen] = useState(false);
 
   const fetchReviews = async () => {
-    try {
-      setLoadingReviews(true);
-      const data = await reviewsApi.getByProductId(params.id);
-      setReviews(data);
-    } catch (err) {
-      console.error("Could not fetch reviews:", err);
-    } finally {
-      setLoadingReviews(false);
-    }
+    invalidateReviewCaches(queryClient, params.id);
+    await reviewsQuery.refetch();
   };
 
   const handleReviewSubmit = async (e: React.FormEvent) => {
@@ -154,11 +203,10 @@ export default function ProductDetailClient({
         setSelectedColor(initialProduct.colors[0]);
       }
     }
-    setReviews(initialReviews);
     setRecommendations(initialRecommendations);
     setLoading(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params.id, initialProduct, initialReviews, initialRecommendations]);
+  }, [params.id, initialProduct, initialRecommendations]);
 
   useEffect(() => {
     if (product && product.colors && product.colors.length > 0 && selectedColor) {
@@ -214,6 +262,34 @@ export default function ProductDetailClient({
     return () => clearInterval(interval);
   }, [galleryHovered, product]);
 
+  const variantStocks: Array<{ color: string; hexCode?: string | null; size: string; quantity: number }> =
+    Array.isArray(product?.stocks) ? product.stocks : [];
+
+  const getVariantQty = (sizeVal: string, colorVal: string): number => {
+    if (variantStocks.length === 0) return product?.inventory ?? 99;
+    const exact = variantStocks.find(
+      (s) =>
+        (!sizeVal || s.size === sizeVal) &&
+        (!colorVal || s.color === colorVal)
+    );
+    return exact ? exact.quantity : 0;
+  };
+
+  const selectedVariantQty = getVariantQty(selectedSize, selectedColor);
+  const isSelectedOutOfStock = variantStocks.length > 0 && selectedVariantQty <= 0;
+
+  // Keep selected size available when color changes (if any size is in stock)
+  useEffect(() => {
+    if (variantStocks.length === 0 || !selectedColor || !product?.sizes?.length) return;
+    if (getVariantQty(selectedSize, selectedColor) <= 0) {
+      const nextAvail = product.sizes.find((sz: string) => getVariantQty(sz, selectedColor) > 0);
+      if (nextAvail && nextAvail !== selectedSize) {
+        setSelectedSize(nextAvail);
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedColor, product?.id]);
+
   const cartItemId = `${product?.id}-${selectedSize || 'nosize'}-${selectedColor || 'nocolor'}`;
 
   const isAddedToCart = cart.items.some(
@@ -228,6 +304,10 @@ export default function ProductDetailClient({
     }
     if (!selectedColor && product.colors && product.colors.length > 0) {
       showToast.error("Please select a color first");
+      return;
+    }
+    if (isSelectedOutOfStock) {
+      showToast.error(`Size ${selectedSize} (${selectedColor}) is currently out of stock`);
       return;
     }
 
@@ -256,6 +336,10 @@ export default function ProductDetailClient({
     }
     if (!selectedColor && product.colors && product.colors.length > 0) {
       showToast.error("Please select a color first");
+      return;
+    }
+    if (isSelectedOutOfStock) {
+      showToast.error(`Size ${selectedSize} (${selectedColor}) is currently out of stock`);
       return;
     }
 
@@ -302,705 +386,413 @@ export default function ProductDetailClient({
     ? product.images
     : ["https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?q=80&w=800&auto=format&fit=crop"];
 
+  const handleShare = async () => {
+    const url = typeof window !== "undefined" ? window.location.href : "";
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: product.name, url });
+      } else if (navigator.clipboard) {
+        await navigator.clipboard.writeText(url);
+        showToast.success("Product link copied");
+      }
+    } catch {}
+  };
+
+  const scrollThumbsNext = () => {
+    if (thumbStripRef.current) {
+      thumbStripRef.current.scrollBy({ left: 180, behavior: "smooth" });
+    } else if (images.length > 1) {
+      setSelectedImage((prev) => (prev + 1) % images.length);
+    }
+  };
+
+  const avgRating =
+    reviews.length > 0
+      ? (reviews.reduce((acc, r) => acc + r.rating, 0) / reviews.length).toFixed(1)
+      : null;
+
   return (
-    <div className="w-full px-2 sm:px-3 md:px-4 lg:px-5 xl:px-6 mx-auto pt-32 pb-20 bg-background text-foreground">
+    <div className="w-full px-4 sm:px-6 lg:px-[10%] pt-28 sm:pt-32 pb-20 bg-background text-foreground">
+      {/* Subtle Back Link */}
       <Link
         href="/shop"
-        className="inline-flex items-center text-sm font-bold text-muted-foreground hover:text-primary mb-8 transition-colors group"
+        className="inline-flex items-center text-xs font-medium text-muted-foreground hover:text-foreground mb-6 sm:mb-8 transition-colors group"
       >
-        <ChevronLeft className="w-4 h-4 mr-1 group-hover:-translate-x-1 transition-transform" /> Back to Shop
+        <ChevronLeft className="w-3.5 h-3.5 mr-1 group-hover:-translate-x-0.5 transition-transform" />
+        Back to Shop
       </Link>
 
-      {/* Mobile/Tablet Layout */}
-      <div className="lg:hidden space-y-6">
-        {/* Main Image */}
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95 }}
-          animate={{ opacity: 1, scale: 1 }}
-          onMouseEnter={() => setGalleryHovered(true)}
-          onMouseLeave={() => setGalleryHovered(false)}
-          className="relative aspect-square rounded-[16px] overflow-hidden bg-muted border border-border cursor-pointer group"
-        >
-          <Image
-            src={images[selectedImage]}
-            alt={product.name}
-            fill
-            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 45vw, 600px"
-            className="object-cover transition-transform duration-500 group-hover:scale-125"
-            priority
-          />
-          <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
-            <span className="bg-black/50 text-white text-xs font-black uppercase tracking-wider px-3 py-1.5 rounded-full">Click to zoom</span>
-          </div>
-        </motion.div>
-
-        {/* Horizontal Gallery */}
-        {images.length > 1 && (
-          <div className="grid grid-cols-4 gap-3">
-            {images.map((img: string, index: number) => (
-              <button
-                key={index}
-                onClick={() => setSelectedImage(index)}
-                className={cn(
-                  "relative aspect-square rounded-[11px] overflow-hidden border-2 transition-all",
-                  selectedImage === index ? "border-primary" : "border-transparent opacity-60 hover:opacity-100"
-                )}
-              >
-                <Image src={img} alt={`${product.name} ${index}`} fill sizes="100px" className="object-cover" />
-              </button>
-            ))}
-          </div>
-        )}
-
-        {/* Product Details */}
-        <div className="space-y-8">
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <Badge variant="outline" className="border-primary/20 bg-primary/5 text-primary uppercase tracking-widest font-black text-[10px] px-2.5 py-1">
-                {product.category?.name || "Premium streetwear"}
-              </Badge>
-              <div className="flex items-center gap-1 text-sm font-bold">
-                <Star className="w-4 h-4 fill-primary text-primary" />
-                <span>
-                  {reviews.length > 0
-                    ? (reviews.reduce((acc, r) => acc + r.rating, 0) / reviews.length).toFixed(1)
-                    : "0.0"}
-                </span>
-                <span className="text-muted-foreground font-medium font-mono">({reviews.length})</span>
-              </div>
-            </div>
-            <h1 className="text-4xl md:text-5xl font-black tracking-tighter leading-tight uppercase text-foreground">{product.name}</h1>
-            <p className="text-3xl font-black text-primary font-mono">₹{product.price.toLocaleString("en-IN")}</p>
-          </div>
-
-          <p className="text-muted-foreground leading-relaxed text-sm">
-            {product.description}
-          </p>
-
-          {/* Trust Badges */}
-          <div className="flex flex-wrap gap-3">
-            <div className="flex items-center gap-2 bg-green-500/10 border border-green-500/30 rounded-lg px-3 py-2 text-green-600">
-              <RotateCcw className="w-4 h-4" />
-              <span className="text-[10px] font-black uppercase tracking-wider">7-Day Easy Returns</span>
-            </div>
-            <div className="flex items-center gap-2 bg-blue-500/10 border border-blue-500/30 rounded-lg px-3 py-2 text-blue-600">
-              <Truck className="w-4 h-4" />
-              <span className="text-[10px] font-black uppercase tracking-wider">Free Shipping ₹999+</span>
-            </div>
-            <div className="flex items-center gap-2 bg-purple-500/10 border border-purple-500/30 rounded-lg px-3 py-2 text-purple-600">
-              <ShieldCheck className="w-4 h-4" />
-              <span className="text-[10px] font-black uppercase tracking-wider">100% Authentic</span>
-            </div>
-          </div>
-
-          <Separator className="bg-border" />
-
-          {/* Size Selection */}
-          {product.sizes && product.sizes.length > 0 && (
-            <div className="space-y-4">
-              <div className="flex justify-between items-center">
-                <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Select Size</label>
-                <button
-                  onClick={() => setSizeGuideOpen(true)}
-                  className="text-xs font-black uppercase tracking-wider text-primary hover:underline flex items-center gap-1 active-scale"
-                >
-                  <Ruler className="w-4.5 h-4.5" /> Size Guide
-                </button>
-              </div>
-              <div className="flex flex-wrap gap-3">
-                {product.sizes.map((size: string) => (
-                  <button
-                    key={size}
-                    onClick={() => setSelectedSize(size)}
-                    className={cn(
-                      "w-14 h-14 sm:w-12 sm:h-12 rounded-xl border-2 flex items-center justify-center font-black text-xs sm:text-[10px] transition-all active-scale",
-                      selectedSize === size
-                        ? "border-primary bg-primary text-primary-foreground scale-105 shadow-lg shadow-primary/20"
-                        : "border-border text-muted-foreground hover:border-primary/50 hover:text-foreground"
-                    )}
-                  >
-                    {size}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Color Selection */}
-          {product.colors && product.colors.length > 0 && (
-            <div className="space-y-4">
-              <div className="flex justify-between items-center">
-                <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">
-                  Select Color: <span className="text-primary lowercase first-letter:uppercase">{selectedColor}</span>
-                </label>
-              </div>
-              <div className="flex flex-wrap gap-3">
-                {product.colors.map((color: string) => {
-                  const isSelected = selectedColor === color;
-                  return (
-                    <button
-                      key={color}
-                      onClick={() => setSelectedColor(color)}
-                      className={cn(
-                        "w-9 h-9 rounded-full border-2 transition-all active-scale flex items-center justify-center relative shadow-sm hover:scale-105",
-                        isSelected ? "border-primary scale-110 ring-2 ring-primary/25" : "border-border/60"
-                      )}
-                      title={color}
-                    >
-                      <span
-                        className="w-7 h-7 rounded-full border border-black/10"
-                        style={{ backgroundColor: color.toLowerCase() }}
-                      />
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* Quantity & Actions */}
-          <div ref={addToCartRef} className="flex flex-col gap-4">
-            <div className="flex flex-col sm:flex-row gap-4">
-              <div className="flex items-center border border-border rounded-xl h-14 bg-muted/20">
-                <button
-                  onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                  className="px-4 hover:text-primary transition-colors active-scale"
-                >
-                  <Minus className="w-4 h-4" />
-                </button>
-                <span className="w-8 text-center font-bold font-mono">{quantity}</span>
-                <button
-                  onClick={() => setQuantity(quantity + 1)}
-                  className="px-4 hover:text-primary transition-colors active-scale"
-                >
-                  <Plus className="w-4 h-4" />
-                </button>
-              </div>
-              {isAddedToCart ? (
-                <Button
-                  asChild
-                  className="flex-1 h-14 text-sm font-black uppercase tracking-wider group transition-all duration-300 rounded-xl active-scale bg-green-600 hover:bg-green-700 text-white"
-                >
-                  <Link href="/cart" className="flex items-center justify-center">
-                    <ShoppingBag className="w-5 h-5 mr-2" /> View in Cart
-                  </Link>
-                </Button>
-              ) : (
-                <Button
-                  onClick={handleAddToCart}
-                  className="flex-1 h-14 text-sm font-black uppercase tracking-wider group transition-all duration-300 rounded-xl active-scale bg-primary hover:bg-primary/95 text-primary-foreground"
-                >
-                  <ShoppingBag className="w-5 h-5 mr-2 group-hover:animate-bounce" /> Add to Bag
-                </Button>
-              )}
-              <Button
-                size="icon"
-                variant="outline"
-                onClick={() => wishlist.toggleItem({
-                  id: product.id,
-                  name: product.name,
-                  price: product.price,
-                  image: images[0]
-                })}
-                className={cn(
-                  "h-14 w-14 rounded-xl border-2 transition-colors active-scale",
-                  wishlist.isInWishlist(product.id) ? "border-red-500 text-red-500 bg-red-500/10 hover:bg-red-500/20" : "border-border"
-                )}
-              >
-                <Heart className={cn("w-5 h-5", wishlist.isInWishlist(product.id) ? "fill-red-500 text-red-500" : "")} />
-              </Button>
-            </div>
-
-            <Button
-              onClick={handleBuyNow}
-              className="w-full h-14 text-sm font-black uppercase tracking-wider transition-all duration-300 rounded-xl active-scale bg-black hover:bg-black/90 dark:bg-white dark:hover:bg-white/90 dark:text-black text-white shadow-xl hover:shadow-2xl border border-black/10 dark:border-white/10"
-            >
-              Buy Now (Express Checkout)
-            </Button>
-
-            {/* AI Virtual Try-On Button */}
-            <Button
-              type="button"
-              onClick={() => setTryOnOpen(true)}
-              className="w-full h-14 text-sm font-black uppercase tracking-wider rounded-xl bg-gradient-to-r from-neutral-900 via-primary to-neutral-900 hover:brightness-110 text-white shadow-lg shadow-primary/25 border border-primary/30 transition-all duration-300 flex items-center justify-center gap-2"
-            >
-              <span>✨ AI Virtual Try-On (Try on Me)</span>
-            </Button>
-
-            {/* Virtual Try-On Modal */}
-            <VirtualTryOnModal
-              isOpen={tryOnOpen}
-              onClose={() => setTryOnOpen(false)}
-              product={{
-                id: product.id,
-                title: product.name,
-                description: product.description,
-                imageUrl: images[selectedImage] || images[0],
-                price: product.price,
-              }}
-            />
-          </div>
-
-          {/* Pincode Delivery Checker */}
-          <div className="rounded-2xl border border-border/70 bg-muted/10 p-5 space-y-3">
-            <div className="flex items-center gap-2 mb-1">
-              <MapPin className="w-4 h-4 text-primary" />
-              <span className="text-xs font-black uppercase tracking-widest text-foreground">Delivery & COD Checker</span>
-            </div>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={pincode}
-                onChange={(e) => setPincode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                onKeyDown={(e) => e.key === "Enter" && handlePincodeCheck()}
-                placeholder="Enter 6-digit pincode"
-                aria-label="Enter 6-digit pincode"
-                className="flex-1 h-10 rounded-xl border border-border bg-background px-3 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all font-mono tracking-wider"
-                maxLength={6}
-              />
-              <Button
-                onClick={handlePincodeCheck}
-                disabled={checkingPincode || pincode.length !== 6}
-                className="h-10 px-4 text-xs font-black uppercase tracking-wider bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl"
-              >
-                {checkingPincode ? <Loader2 className="w-4 h-4 animate-spin" /> : "Check"}
-              </Button>
-            </div>
-            <AnimatePresence>
-              {pincodeResult && (
-                <motion.div
-                  initial={{ opacity: 0, y: -8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -8 }}
-                  className={cn(
-                    "rounded-xl p-3 space-y-2 border",
-                    pincodeResult.available
-                      ? "bg-green-500/5 border-green-500/20"
-                      : "bg-red-500/5 border-red-500/20"
-                  )}
-                >
-                  {pincodeResult.available ? (
-                    <>
-                      <div className="flex items-center gap-2">
-                        <CheckCircle2 className="w-4 h-4 text-green-500 shrink-0" />
-                        <div>
-                          <p className="text-xs font-black text-green-600 dark:text-green-400">Delivery Available</p>
-                          <p className="text-[11px] text-muted-foreground font-semibold flex items-center gap-1">
-                            <Clock className="w-3 h-3" /> Est. Delivery by <span className="font-black text-foreground">{pincodeResult.deliveryDate}</span>
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex gap-2 flex-wrap">
-                        {pincodeResult.freeShipping && (
-                          <span className="flex items-center gap-1 text-[10px] font-black bg-green-500/10 text-green-600 dark:text-green-400 rounded-lg px-2 py-1 uppercase tracking-wider">
-                            <Truck className="w-3 h-3" /> Free Shipping
-                          </span>
-                        )}
-                        {pincodeResult.cod && (
-                          <span className="flex items-center gap-1 text-[10px] font-black bg-blue-500/10 text-blue-600 dark:text-blue-400 rounded-lg px-2 py-1 uppercase tracking-wider">
-                            <CheckCircle2 className="w-3 h-3" /> COD Available
-                          </span>
-                        )}
-                      </div>
-                    </>
-                  ) : (
-                    <div className="flex items-center gap-2">
-                      <XCircle className="w-4 h-4 text-red-500 shrink-0" />
-                      <p className="text-xs font-black text-red-500">Delivery not available for this pincode</p>
-                    </div>
-                  )}
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-
-          {/* Premium Trust Badges */}
-          <div className="grid grid-cols-3 gap-3 pt-2">
-            <div className="flex flex-col items-center gap-2 rounded-[11px] border border-border/70 bg-muted/10 p-4 text-center hover:border-primary/30 transition-colors">
-              <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
-                <RotateCcw className="w-5 h-5 text-primary" />
-              </div>
-              <div>
-                <p className="text-[10px] font-black uppercase tracking-wider text-foreground">7-Day Exchange</p>
-                <p className="text-[9px] text-muted-foreground font-semibold">Easy & Hassle-free</p>
-              </div>
-            </div>
-            <div className="flex flex-col items-center gap-2 rounded-[11px] border border-border/70 bg-muted/10 p-4 text-center hover:border-primary/30 transition-colors">
-              <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
-                <Truck className="w-5 h-5 text-primary" />
-              </div>
-              <div>
-                <p className="text-[10px] font-black uppercase tracking-wider text-foreground">Free Delivery</p>
-                <p className="text-[9px] text-muted-foreground font-semibold">On orders ₹999+</p>
-              </div>
-            </div>
-            <div className="flex flex-col items-center gap-2 rounded-[11px] border border-border/70 bg-muted/10 p-4 text-center hover:border-primary/30 transition-colors">
-              <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
-                <Lock className="w-5 h-5 text-primary" />
-              </div>
-              <div>
-                <p className="text-[10px] font-black uppercase tracking-wider text-foreground">100% Secure</p>
-                <p className="text-[9px] text-muted-foreground font-semibold">Encrypted checkout</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Desktop 3-Column Layout */}
-      <div className="hidden lg:grid grid-cols-[45fr_15fr_40fr] gap-6 lg:gap-8">
-        {/* SECTION 1: Main Selected Image (Left - 45%) */}
-        <div className="lg:sticky lg:top-32 self-start">
+      {/* Minimal 2-Column Editorial Layout (Knightos Ivory / Sanded Oatmeal / Charcoal / Burnt Orange) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14 xl:gap-16 items-start">
+        {/* LEFT COLUMN: Clean Main Photo + Minimal Horizontal Thumbnail Strip */}
+        <div className="lg:col-span-6 space-y-3.5 lg:sticky lg:top-28">
           <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
+            key={selectedImage}
+            initial={{ opacity: 0.72 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.25 }}
             onMouseEnter={() => setGalleryHovered(true)}
             onMouseLeave={() => setGalleryHovered(false)}
-            className="relative aspect-square rounded-[16px] overflow-hidden bg-muted border border-border cursor-pointer group"
+            className="relative aspect-[5/4] sm:aspect-[1/0.92] w-full rounded-2xl overflow-hidden bg-[#F0ECE3] dark:bg-[#171E29] cursor-zoom-in group"
           >
             <Image
               src={images[selectedImage]}
               alt={product.name}
               fill
-              sizes="(max-width: 768px) 100vw, (max-width: 1200px) 45vw, 600px"
-              className="object-cover transition-transform duration-500 group-hover:scale-125"
+              sizes="(max-width: 1024px) 100vw, 560px"
+              className="object-contain p-6 sm:p-10 transition-transform duration-500 ease-out group-hover:scale-105"
               priority
             />
-            <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
-              <span className="bg-black/50 text-white text-xs font-black uppercase tracking-wider px-3 py-1.5 rounded-full">Click to zoom</span>
-            </div>
           </motion.div>
-        </div>
 
-        {/* SECTION 2: Vertical Image Gallery (Middle - 15%) */}
-        {images.length > 1 && (
-          <div className="flex flex-col gap-3 overflow-y-auto max-h-[calc(100vh-10rem)] overscroll-contain no-scrollbar"
-               onWheel={(e) => e.stopPropagation()}
-               style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
-          >
-            {images.map((img: string, index: number) => (
-              <button
-                key={index}
-                onClick={() => setSelectedImage(index)}
-                className={cn(
-                  "relative aspect-square rounded-2xl overflow-hidden border-2 transition-all flex-shrink-0",
-                  selectedImage === index
-                    ? "border-primary scale-105 shadow-lg shadow-primary/20"
-                    : "border-transparent opacity-60 hover:opacity-100 hover:scale-102"
-                )}
+          {/* Horizontal Thumbnail Strip with minimal floating Next arrow */}
+          {images.length > 1 && (
+            <div className="relative">
+              <div
+                ref={thumbStripRef}
+                className="flex items-center gap-3 overflow-x-auto no-scrollbar scroll-smooth pr-12"
+                style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
               >
-                <Image
-                  src={img}
-                  alt={`${product.name} ${index}`}
-                  fill
-                  sizes="120px"
-                  className="object-cover"
-                />
-              </button>
-            ))}
-          </div>
-        )}
-
-        {/* SECTION 3: Product Details (Right - 40%) */}
-        <div className="lg:sticky lg:top-32 self-start space-y-8">
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <Badge variant="outline" className="border-primary/20 bg-primary/5 text-primary uppercase tracking-widest font-black text-[10px] px-2.5 py-1">
-                {product.category?.name || "Premium streetwear"}
-              </Badge>
-              <div className="flex items-center gap-1 text-sm font-bold">
-                <Star className="w-4 h-4 fill-primary text-primary" />
-                <span>
-                  {reviews.length > 0
-                    ? (reviews.reduce((acc, r) => acc + r.rating, 0) / reviews.length).toFixed(1)
-                    : "0.0"}
-                </span>
-                <span className="text-muted-foreground font-medium font-mono">({reviews.length})</span>
-              </div>
-            </div>
-            <h1 className="text-4xl md:text-5xl font-black tracking-tighter leading-tight uppercase text-foreground">{product.name}</h1>
-            <p className="text-3xl font-black text-primary font-mono">₹{product.price.toLocaleString("en-IN")}</p>
-          </div>
-
-          <p className="text-muted-foreground leading-relaxed text-sm">
-            {product.description}
-          </p>
-
-          {/* Trust Badges */}
-          <div className="flex flex-wrap gap-3">
-            <div className="flex items-center gap-2 bg-green-500/10 border border-green-500/30 rounded-lg px-3 py-2 text-green-600">
-              <RotateCcw className="w-4 h-4" />
-              <span className="text-[10px] font-black uppercase tracking-wider">7-Day Easy Returns</span>
-            </div>
-            <div className="flex items-center gap-2 bg-blue-500/10 border border-blue-500/30 rounded-lg px-3 py-2 text-blue-600">
-              <Truck className="w-4 h-4" />
-              <span className="text-[10px] font-black uppercase tracking-wider">Free Shipping ₹999+</span>
-            </div>
-            <div className="flex items-center gap-2 bg-purple-500/10 border border-purple-500/30 rounded-lg px-3 py-2 text-purple-600">
-              <ShieldCheck className="w-4 h-4" />
-              <span className="text-[10px] font-black uppercase tracking-wider">100% Authentic</span>
-            </div>
-          </div>
-
-          <Separator className="bg-border" />
-
-          {/* Size Selection */}
-          {product.sizes && product.sizes.length > 0 && (
-            <div className="space-y-4">
-              <div className="flex justify-between items-center">
-                <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Select Size</label>
-                <button
-                  onClick={() => setSizeGuideOpen(true)}
-                  className="text-xs font-black uppercase tracking-wider text-primary hover:underline flex items-center gap-1 active-scale"
-                >
-                  <Ruler className="w-4.5 h-4.5" /> Size Guide
-                </button>
-              </div>
-              <div className="flex flex-wrap gap-3">
-                {product.sizes.map((size: string) => (
-                  <button
-                    key={size}
-                    onClick={() => setSelectedSize(size)}
-                    className={cn(
-                      "w-14 h-14 sm:w-12 sm:h-12 rounded-xl border-2 flex items-center justify-center font-black text-xs sm:text-[10px] transition-all active-scale",
-                      selectedSize === size
-                        ? "border-primary bg-primary text-primary-foreground scale-105 shadow-lg shadow-primary/20"
-                        : "border-border text-muted-foreground hover:border-primary/50 hover:text-foreground"
-                    )}
-                  >
-                    {size}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Color Selection */}
-          {product.colors && product.colors.length > 0 && (
-            <div className="space-y-4">
-              <div className="flex justify-between items-center">
-                <label className="text-xs font-black uppercase tracking-widest text-muted-foreground">
-                  Select Color: <span className="text-primary lowercase first-letter:uppercase">{selectedColor}</span>
-                </label>
-              </div>
-              <div className="flex flex-wrap gap-3">
-                {product.colors.map((color: string) => {
-                  const isSelected = selectedColor === color;
+                {images.map((img: string, index: number) => {
+                  const isActive = selectedImage === index;
                   return (
                     <button
-                      key={color}
-                      onClick={() => setSelectedColor(color)}
+                      key={index}
+                      type="button"
+                      onClick={() => setSelectedImage(index)}
+                      aria-label={`View photo ${index + 1}`}
                       className={cn(
-                        "w-9 h-9 rounded-full border-2 transition-all active-scale flex items-center justify-center relative shadow-sm hover:scale-105",
-                        isSelected ? "border-primary scale-110 ring-2 ring-primary/25" : "border-border/60"
+                        "relative w-[78px] h-[68px] sm:w-[96px] sm:h-[82px] shrink-0 rounded-xl overflow-hidden bg-[#F0ECE3] dark:bg-[#171E29] transition-all duration-200 border",
+                        isActive
+                          ? "border-foreground ring-1 ring-foreground/20 opacity-100"
+                          : "border-transparent opacity-70 hover:opacity-100"
                       )}
-                      title={color}
                     >
-                      <span
-                        className="w-7 h-7 rounded-full border border-black/10"
-                        style={{ backgroundColor: color.toLowerCase() }}
+                      <Image
+                        src={img}
+                        alt={`${product.name} view ${index + 1}`}
+                        fill
+                        sizes="110px"
+                        className="object-contain p-2"
                       />
                     </button>
                   );
                 })}
               </div>
+
+              <button
+                type="button"
+                onClick={scrollThumbsNext}
+                aria-label="Next photos"
+                className="absolute right-0 top-1/2 -translate-y-1/2 w-9 h-9 rounded-lg bg-background/95 border border-border/80 text-foreground shadow-sm hover:border-foreground/40 flex items-center justify-center transition-all"
+              >
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* RIGHT COLUMN: Open Airy Minimal Details (Zero box clutter) */}
+        <div className="lg:col-span-6 space-y-5">
+          {/* Category + Rating whisper line */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between text-[11px] font-medium text-muted-foreground">
+              <span className="uppercase tracking-[0.18em]">
+                {product.category?.name || "Knightos"}
+              </span>
+              {avgRating && (
+                <span className="inline-flex items-center gap-1 tabular-nums">
+                  <Star className="w-3.5 h-3.5 fill-primary text-primary" />
+                  <span className="text-foreground font-semibold">{avgRating}</span>
+                  <span>({reviews.length})</span>
+                </span>
+              )}
+            </div>
+
+            <h1 className="text-[28px] sm:text-[34px] xl:text-[38px] font-semibold tracking-[-0.02em] leading-[1.16] text-foreground">
+              {product.name}
+            </h1>
+          </div>
+
+          {/* Minimal Color Swatches directly under title */}
+          {product.colors && product.colors.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2.5">
+              {product.colors.map((color: string) => {
+                const isSelected = selectedColor === color;
+                return (
+                  <button
+                    key={color}
+                    type="button"
+                    onClick={() => setSelectedColor(color)}
+                    title={color}
+                    aria-label={`Select color ${color}`}
+                    className={cn(
+                      "w-7 h-7 rounded-full flex items-center justify-center transition-all",
+                      isSelected
+                        ? "ring-2 ring-foreground/30 ring-offset-2 ring-offset-background scale-105"
+                        : "hover:scale-105"
+                    )}
+                  >
+                    <span
+                      className="w-6 h-6 rounded-full border border-black/15 dark:border-white/20"
+                      style={{ backgroundColor: resolveSwatchColor(color) }}
+                    />
+                  </button>
+                );
+              })}
             </div>
           )}
 
-          {/* Quantity & Actions */}
-          <div ref={addToCartRef} className="flex flex-col gap-4">
-            <div className="flex flex-col sm:flex-row gap-4">
-              <div className="flex items-center border border-border rounded-xl h-14 bg-muted/20">
-                <button
-                  onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                  className="px-4 hover:text-primary transition-colors active-scale"
+          {/* Price Row + Share & Favorites square outline buttons */}
+          <div className="flex items-center justify-between gap-4 pt-1">
+            <div>
+              <p className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground tabular-nums">
+                ₹{product.price.toLocaleString("en-IN")}
+              </p>
+              {variantStocks.length > 0 && selectedSize && (
+                <p
+                  className={cn(
+                    "text-[11px] font-medium mt-0.5",
+                    isSelectedOutOfStock
+                      ? "text-red-500"
+                      : selectedVariantQty <= 3
+                        ? "text-primary"
+                        : "text-emerald-600 dark:text-emerald-400"
+                  )}
                 >
-                  <Minus className="w-4 h-4" />
-                </button>
-                <span className="w-8 text-center font-bold font-mono">{quantity}</span>
-                <button
-                  onClick={() => setQuantity(quantity + 1)}
-                  className="px-4 hover:text-primary transition-colors active-scale"
-                >
-                  <Plus className="w-4 h-4" />
-                </button>
-              </div>
-              {isAddedToCart ? (
-                <Button
-                  asChild
-                  className="flex-1 h-14 text-sm font-black uppercase tracking-wider group transition-all duration-300 rounded-xl active-scale bg-green-600 hover:bg-green-700 text-white"
-                >
-                  <Link href="/cart" className="flex items-center justify-center">
-                    <ShoppingBag className="w-5 h-5 mr-2" /> View in Cart
-                  </Link>
-                </Button>
-              ) : (
-                <Button
-                  onClick={handleAddToCart}
-                  className="flex-1 h-14 text-sm font-black uppercase tracking-wider group transition-all duration-300 rounded-xl active-scale bg-primary hover:bg-primary/95 text-primary-foreground"
-                >
-                  <ShoppingBag className="w-5 h-5 mr-2 group-hover:animate-bounce" /> Add to Bag
-                </Button>
+                  {isSelectedOutOfStock
+                    ? `Size ${selectedSize} is out of stock`
+                    : selectedVariantQty <= 3
+                      ? `Only ${selectedVariantQty} left in stock`
+                      : `In stock (${selectedVariantQty} available)`}
+                </p>
               )}
-              <Button
-                size="icon"
-                variant="outline"
-                onClick={() => wishlist.toggleItem({
-                  id: product.id,
-                  name: product.name,
-                  price: product.price,
-                  image: images[0]
-                })}
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={handleShare}
+                aria-label="Share product"
+                title="Share"
+                className="w-10 h-10 rounded-lg border border-border bg-transparent hover:border-foreground/50 text-foreground flex items-center justify-center transition-colors"
+              >
+                <Share2 className="w-4 h-4" strokeWidth={1.75} />
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  wishlist.toggleItem({
+                    id: product.id,
+                    name: product.name,
+                    price: product.price,
+                    image: images[0],
+                  })
+                }
+                aria-label="Save to favorites"
+                title="Favorites"
                 className={cn(
-                  "h-14 w-14 rounded-xl border-2 transition-colors active-scale",
-                  wishlist.isInWishlist(product.id) ? "border-red-500 text-red-500 bg-red-500/10 hover:bg-red-500/20" : "border-border"
+                  "w-10 h-10 rounded-lg border bg-transparent flex items-center justify-center transition-colors",
+                  wishlist.isInWishlist(product.id)
+                    ? "border-primary text-primary bg-primary/5"
+                    : "border-border text-foreground hover:border-foreground/50"
                 )}
               >
-                <Heart className={cn("w-5 h-5", wishlist.isInWishlist(product.id) ? "fill-red-500 text-red-500" : "")} />
-              </Button>
+                <Heart
+                  className={cn(
+                    "w-4 h-4",
+                    wishlist.isInWishlist(product.id) && "fill-primary text-primary"
+                  )}
+                  strokeWidth={1.75}
+                />
+              </button>
             </div>
-
-            <Button
-              onClick={handleBuyNow}
-              className="w-full h-14 text-sm font-black uppercase tracking-wider transition-all duration-300 rounded-xl active-scale bg-black hover:bg-black/90 dark:bg-white dark:hover:bg-white/90 dark:text-black text-white shadow-xl hover:shadow-2xl border border-black/10 dark:border-white/10"
-            >
-              Buy Now (Express Checkout)
-            </Button>
-
-            {/* AI Virtual Try-On Button */}
-            <Button
-              type="button"
-              onClick={() => setTryOnOpen(true)}
-              className="w-full h-14 text-sm font-black uppercase tracking-wider rounded-xl bg-gradient-to-r from-neutral-900 via-primary to-neutral-900 hover:brightness-110 text-white shadow-lg shadow-primary/25 border border-primary/30 transition-all duration-300 flex items-center justify-center gap-2"
-            >
-              <span>✨ AI Virtual Try-On (Try on Me)</span>
-            </Button>
-
-            {/* Virtual Try-On Modal */}
-            <VirtualTryOnModal
-              isOpen={tryOnOpen}
-              onClose={() => setTryOnOpen(false)}
-              product={{
-                id: product.id,
-                title: product.name,
-                description: product.description,
-                imageUrl: images[selectedImage] || images[0],
-                price: product.price,
-              }}
-            />
           </div>
 
-          {/* Pincode Delivery Checker */}
-          <div className="rounded-2xl border border-border/70 bg-muted/10 p-5 space-y-3">
-            <div className="flex items-center gap-2 mb-1">
-              <MapPin className="w-4 h-4 text-primary" />
-              <span className="text-xs font-black uppercase tracking-widest text-foreground">Delivery & COD Checker</span>
-            </div>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={pincode}
-                onChange={(e) => setPincode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                onKeyDown={(e) => e.key === "Enter" && handlePincodeCheck()}
-                placeholder="Enter 6-digit pincode"
-                aria-label="Enter 6-digit pincode"
-                className="flex-1 h-10 rounded-xl border border-border bg-background px-3 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all font-mono tracking-wider"
-                maxLength={6}
-              />
-              <Button
-                onClick={handlePincodeCheck}
-                disabled={checkingPincode || pincode.length !== 6}
-                className="h-10 px-4 text-xs font-black uppercase tracking-wider bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl"
-              >
-                {checkingPincode ? <Loader2 className="w-4 h-4 animate-spin" /> : "Check"}
-              </Button>
-            </div>
-            <AnimatePresence>
-              {pincodeResult && (
-                <motion.div
-                  initial={{ opacity: 0, y: -8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -8 }}
-                  className={cn(
-                    "rounded-xl p-3 space-y-2 border",
-                    pincodeResult.available
-                      ? "bg-green-500/5 border-green-500/20"
-                      : "bg-red-500/5 border-red-500/20"
-                  )}
+          {/* Clean Side-by-Side Dropdowns: Size | Color */}
+          {((product.sizes && product.sizes.length > 0) ||
+            (product.colors && product.colors.length > 0)) && (
+            <div className="space-y-2">
+              <div className="grid grid-cols-2 gap-3">
+                {product.sizes && product.sizes.length > 0 && (
+                  <div className="relative">
+                    <select
+                      value={selectedSize}
+                      onChange={(e) => setSelectedSize(e.target.value)}
+                      aria-label="Select Size"
+                      style={{ WebkitAppearance: "none", MozAppearance: "none", appearance: "none" }}
+                      className="w-full h-11 appearance-none bg-none rounded-lg border border-border bg-background px-3.5 pr-9 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary/50 focus:border-primary transition-colors cursor-pointer"
+                    >
+                      <option value="">Size</option>
+                      {product.sizes.map((size: string) => {
+                        const szQty = getVariantQty(size, selectedColor);
+                        const outOfStock = variantStocks.length > 0 && szQty <= 0;
+                        return (
+                          <option key={size} value={size} disabled={outOfStock}>
+                            {outOfStock ? `${size} — Out of stock` : `Size ${size}`}
+                          </option>
+                        );
+                      })}
+                    </select>
+                    <ChevronDown className="pointer-events-none w-4 h-4 text-muted-foreground absolute right-3 top-1/2 -translate-y-1/2" />
+                  </div>
+                )}
+
+                {product.colors && product.colors.length > 0 && (
+                  <div className="relative">
+                    <select
+                      value={selectedColor}
+                      onChange={(e) => setSelectedColor(e.target.value)}
+                      aria-label="Select Color"
+                      style={{ WebkitAppearance: "none", MozAppearance: "none", appearance: "none" }}
+                      className="w-full h-11 appearance-none bg-none rounded-lg border border-border bg-background px-3.5 pr-9 text-sm text-foreground capitalize focus:outline-none focus:ring-1 focus:ring-primary/50 focus:border-primary transition-colors cursor-pointer"
+                    >
+                      <option value="">Color</option>
+                      {product.colors.map((color: string) => (
+                        <option key={color} value={color} className="capitalize">
+                          {color}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className="pointer-events-none w-4 h-4 text-muted-foreground absolute right-3 top-1/2 -translate-y-1/2" />
+                  </div>
+                )}
+              </div>
+
+              {product.sizes && product.sizes.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setSizeGuideOpen(true)}
+                  className="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground hover:text-primary transition-colors"
                 >
-                  {pincodeResult.available ? (
-                    <>
-                      <div className="flex items-center gap-2">
-                        <CheckCircle2 className="w-4 h-4 text-green-500 shrink-0" />
-                        <div>
-                          <p className="text-xs font-black text-green-600 dark:text-green-400">Delivery Available</p>
-                          <p className="text-[11px] text-muted-foreground font-semibold flex items-center gap-1">
-                            <Clock className="w-3 h-3" /> Est. Delivery by <span className="font-black text-foreground">{pincodeResult.deliveryDate}</span>
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex gap-2 flex-wrap">
-                        {pincodeResult.freeShipping && (
-                          <span className="flex items-center gap-1 text-[10px] font-black bg-green-500/10 text-green-600 dark:text-green-400 rounded-lg px-2 py-1 uppercase tracking-wider">
-                            <Truck className="w-3 h-3" /> Free Shipping
-                          </span>
-                        )}
-                        {pincodeResult.cod && (
-                          <span className="flex items-center gap-1 text-[10px] font-black bg-blue-500/10 text-blue-600 dark:text-blue-400 rounded-lg px-2 py-1 uppercase tracking-wider">
-                            <BadgeCheck className="w-3 h-3" /> COD Available
-                          </span>
-                        )}
-                      </div>
-                    </>
-                  ) : (
-                    <div className="flex items-center gap-2">
-                      <XCircle className="w-4 h-4 text-red-500 shrink-0" />
-                      <div>
-                        <p className="text-xs font-black text-red-600 dark:text-red-400">Delivery Not Available</p>
-                        <p className="text-[11px] text-muted-foreground font-semibold">We don't currently ship to this pincode</p>
-                      </div>
+                  <Ruler className="w-3.5 h-3.5" />
+                  Size guide
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Minimal Accordion: Shipping information + Delivery/COD Checker */}
+          <div className="border-y border-border/70">
+            <button
+              type="button"
+              onClick={() => setShippingOpen((prev) => !prev)}
+              aria-expanded={shippingOpen}
+              className="w-full py-3.5 flex items-center justify-between text-xs sm:text-sm font-medium text-foreground hover:text-primary transition-colors"
+            >
+              <span>Shipping information</span>
+              <ChevronDown
+                className={cn(
+                  "w-4 h-4 text-muted-foreground transition-transform duration-200",
+                  shippingOpen && "rotate-180"
+                )}
+              />
+            </button>
+
+            <AnimatePresence initial={false}>
+              {shippingOpen && (
+                <motion.div
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: "auto", opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  transition={{ duration: 0.22 }}
+                  className="overflow-hidden"
+                >
+                  <div className="pb-4 space-y-3.5">
+                    <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-[11px] text-muted-foreground">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Truck className="w-3.5 h-3.5 text-primary" /> Free shipping ₹999+
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <RotateCcw className="w-3.5 h-3.5 text-primary" /> 7-day easy returns
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <ShieldCheck className="w-3.5 h-3.5 text-primary" /> 100% authentic
+                      </span>
                     </div>
-                  )}
+
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={pincode}
+                        onChange={(e) => setPincode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                        onKeyDown={(e) => e.key === "Enter" && handlePincodeCheck()}
+                        placeholder="Enter 6-digit pincode"
+                        aria-label="Enter 6-digit pincode"
+                        className="flex-1 h-9 rounded-lg border border-border bg-background px-3 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-primary/50 focus:border-primary transition-colors font-mono"
+                        maxLength={6}
+                      />
+                      <Button
+                        type="button"
+                        onClick={handlePincodeCheck}
+                        disabled={checkingPincode || pincode.length !== 6}
+                        className="h-9 px-4 text-xs font-semibold bg-foreground hover:bg-foreground/90 text-background rounded-lg"
+                      >
+                        {checkingPincode ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : "Check"}
+                      </Button>
+                    </div>
+
+                    {pincodeResult && (
+                      <div
+                        className={cn(
+                          "rounded-lg px-3 py-2 text-[11px] flex items-center gap-2 border",
+                          pincodeResult.available
+                            ? "bg-emerald-500/5 border-emerald-500/20 text-emerald-700 dark:text-emerald-400"
+                            : "bg-red-500/5 border-red-500/20 text-red-600 dark:text-red-400"
+                        )}
+                      >
+                        {pincodeResult.available ? (
+                          <>
+                            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                            <span>
+                              Est. delivery by <strong>{pincodeResult.deliveryDate}</strong>
+                              {pincodeResult.cod ? " · COD available" : ""}
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <XCircle className="w-3.5 h-3.5 shrink-0" />
+                            <span>Delivery not available for this pincode</span>
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </motion.div>
               )}
             </AnimatePresence>
           </div>
 
-          {/* Product Specifications */}
-          <div className="rounded-2xl border border-border/70 bg-muted/10 p-5 space-y-4">
-            <div className="flex items-center gap-2">
-              <Package className="w-4 h-4 text-primary" />
-              <span className="text-xs font-black uppercase tracking-widest text-foreground">Product Highlights</span>
-            </div>
-            <div className="grid grid-cols-3 gap-3">
-              <div className="flex flex-col items-center gap-2 rounded-[11px] border border-border/70 bg-muted/10 p-4 text-center hover:border-primary/30 transition-colors">
-                <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
-                  <RotateCcw className="w-5 h-5 text-primary" />
-                </div>
-                <div>
-                  <p className="text-[10px] font-black uppercase tracking-wider text-foreground">7-Day Exchange</p>
-                  <p className="text-[9px] text-muted-foreground font-semibold">Easy & Hassle-free</p>
-                </div>
-              </div>
-              <div className="flex flex-col items-center gap-2 rounded-[11px] border border-border/70 bg-muted/10 p-4 text-center hover:border-primary/30 transition-colors">
-                <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
-                  <Truck className="w-5 h-5 text-primary" />
-                </div>
-                <div>
-                  <p className="text-[10px] font-black uppercase tracking-wider text-foreground">Free Delivery</p>
-                  <p className="text-[9px] text-muted-foreground font-semibold">On orders ₹999+</p>
-                </div>
-              </div>
-              <div className="flex flex-col items-center gap-2 rounded-[11px] border border-border/70 bg-muted/10 p-4 text-center hover:border-primary/30 transition-colors">
-                <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
-                  <Lock className="w-5 h-5 text-primary" />
-                </div>
-                <div>
-                  <p className="text-[10px] font-black uppercase tracking-wider text-foreground">100% Secure</p>
-                  <p className="text-[9px] text-muted-foreground font-semibold">Encrypted checkout</p>
-                </div>
-              </div>
-            </div>
+          {/* Equal 50/50 Action Buttons (aligned with Size | Color grid above; quantity handled at checkout/cart) */}
+          <div ref={addToCartRef} className="grid grid-cols-2 gap-3 pt-1">
+            {isAddedToCart ? (
+              <Button
+                type="button"
+                onClick={() => cart.openCart()}
+                className="h-11 w-full text-xs sm:text-sm font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition-colors flex items-center justify-center gap-2"
+              >
+                <ShoppingBag className="w-4 h-4" />
+                View in cart
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                onClick={handleAddToCart}
+                disabled={isSelectedOutOfStock}
+                className="h-11 w-full text-xs sm:text-sm font-semibold rounded-lg bg-[#111114] hover:bg-[#27272E] dark:bg-white dark:hover:bg-neutral-200 text-white dark:text-[#111114] transition-colors disabled:opacity-50"
+              >
+                {isSelectedOutOfStock ? "Out of stock" : "Add to cart"}
+              </Button>
+            )}
+
+            <Button
+              type="button"
+              onClick={handleBuyNow}
+              disabled={isSelectedOutOfStock}
+              className="h-11 w-full rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs sm:text-sm font-semibold tracking-wide transition-colors disabled:opacity-50"
+            >
+              {isSelectedOutOfStock ? "Out of stock" : "Buy Now"}
+            </Button>
           </div>
         </div>
       </div>
@@ -1391,10 +1183,11 @@ export default function ProductDetailClient({
                 <div className="flex gap-2">
                   {isAddedToCart ? (
                     <Button
-                      asChild
+                      type="button"
+                      onClick={() => cart.openCart()}
                       className="h-11 px-5 text-xs font-black uppercase tracking-wider rounded-xl bg-green-600 hover:bg-green-700 text-white"
                     >
-                      <Link href="/cart">View Cart</Link>
+                      View Cart
                     </Button>
                   ) : (
                     <Button

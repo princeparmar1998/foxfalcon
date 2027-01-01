@@ -42,16 +42,34 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  invalidateProductCaches,
+  useAdminColorsQuery,
+  useAdminProductsQuery,
+  useAdminSizesQuery,
+  useAdminStockGroupsQuery,
+} from "@/hooks/use-queries";
 import { showToast } from "@/lib/toast";
 import { adminApi } from "@/lib/api";
 
 export default function AdminProductsPage() {
-  const [products, setProducts] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [isOpen, setIsOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [activeTab, setActiveTab] = useState<"active" | "trash">("active");
+
+  const productsQuery = useAdminProductsQuery(activeTab === "trash");
+  const colorsQuery = useAdminColorsQuery();
+  const sizesQuery = useAdminSizesQuery();
+  const stockGroupsQuery = useAdminStockGroupsQuery();
+
+  const products: any[] = Array.isArray(productsQuery.data) ? productsQuery.data : [];
+  const loading = productsQuery.isLoading;
+  const masterColors: any[] = Array.isArray(colorsQuery.data) ? colorsQuery.data : [];
+  const masterSizes: any[] = Array.isArray(sizesQuery.data) ? sizesQuery.data : [];
+  const stockGroups: any[] = Array.isArray(stockGroupsQuery.data) ? stockGroupsQuery.data : [];
 
   // Edit states
   const [editingProduct, setEditingProduct] = useState<any | null>(null);
@@ -73,13 +91,18 @@ export default function AdminProductsPage() {
   const [images, setImages] = useState<string[]>([]);
   const [sizes, setSizes] = useState<string[]>(["S", "M", "L", "XL"]);
   const [colors, setColors] = useState<string[]>(["Black", "White", "Orange"]);
-  const [masterColors, setMasterColors] = useState<any[]>([]);
-  const [masterSizes, setMasterSizes] = useState<any[]>([]);
+  const [stockGroupId, setStockGroupId] = useState<string>("");
   const [isFeatured, setIsFeatured] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [uploadingCount, setUploadingCount] = useState(0);
 
   const getProductTotalStock = (product: any): number => {
+    if (product?.stockGroupId && Array.isArray(product?.stockGroup?.items)) {
+      return product.stockGroup.items.reduce(
+        (sum: number, s: any) => sum + (Number(s.quantity) || 0),
+        0
+      );
+    }
     if (Array.isArray(product?.stocks)) {
       return product.stocks.reduce((sum: number, s: any) => sum + (Number(s.quantity) || 0), 0);
     }
@@ -124,38 +147,11 @@ export default function AdminProductsPage() {
     }
   };
 
-  // Fetch products
-  const fetchProducts = async (tab = activeTab) => {
-    try {
-      setLoading(true);
-      const data = await adminApi.getProducts(tab === "trash");
-      setProducts(data);
-    } catch (err) {
-      showToast.error("Failed to load products", err);
-    } finally {
-      setLoading(false);
-    }
+  // Invalidate both admin & storefront product caches on mutations
+  const fetchProducts = () => {
+    invalidateProductCaches(queryClient, editingProduct?.id);
+    void productsQuery.refetch();
   };
-
-  useEffect(() => {
-    fetchProducts(activeTab);
-  }, [activeTab]);
-
-  useEffect(() => {
-    async function fetchMasterData() {
-      try {
-        const [colors, sizes] = await Promise.all([
-          adminApi.getColors(),
-          adminApi.getSizes()
-        ]);
-        setMasterColors(colors);
-        setMasterSizes(sizes);
-      } catch (err) {
-        showToast.error("Failed to load master colors/sizes", err);
-      }
-    }
-    fetchMasterData();
-  }, []);
 
   const handleResetForm = () => {
     setEditingProduct(null);
@@ -167,6 +163,7 @@ export default function AdminProductsPage() {
     setImages([]);
     setSizes(masterSizes.length > 0 ? [masterSizes[0].name] : ["S", "M", "L", "XL"]);
     setColors(masterColors.length > 0 ? [masterColors[0].name] : ["Black"]);
+    setStockGroupId("");
     setIsFeatured(false);
     setBulkInput("");
     setBulkProducts([]);
@@ -191,6 +188,7 @@ export default function AdminProductsPage() {
     setImages(product.images || []);
     setSizes(productSizes.length > 0 ? productSizes : (product.sizes || []));
     setColors(productColors.length > 0 ? productColors : (product.colors || []));
+    setStockGroupId(product.stockGroupId || "");
     setIsFeatured(product.isFeatured || false);
     setDialogTab("single");
     setIsOpen(true);
@@ -204,8 +202,8 @@ export default function AdminProductsPage() {
       return;
     }
 
-    if (sizes.length === 0 || colors.length === 0) {
-      showToast.error("Validation Error", "Please select at least one size and one color.");
+    if (!stockGroupId && (sizes.length === 0 || colors.length === 0)) {
+      showToast.error("Validation Error", "Please select a Stock Batch OR at least one size and one color.");
       return;
     }
 
@@ -221,6 +219,7 @@ export default function AdminProductsPage() {
         sizes,
         colors,
         isFeatured,
+        stockGroupId: stockGroupId || null,
       };
 
       if (editingProduct) {
@@ -764,10 +763,60 @@ Stealth Tech Windbreaker,Hoodies,3999.00,40,Lightweight water resistant utility 
                     type="number"
                     placeholder="e.g. 50"
                     value={inventory}
+                    disabled={Boolean(stockGroupId)}
                     onChange={(e) => setInventory(e.target.value)}
-                    className="bg-muted/30 border-border text-foreground"
+                    className="bg-muted/30 border-border text-foreground disabled:opacity-60"
                   />
                 </div>
+              </div>
+
+              {/* Stock-First Batch Link Dropdown */}
+              <div className="space-y-2 rounded-xl border border-primary/25 bg-primary/5 p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-xs font-bold uppercase tracking-widest text-primary">
+                    Link Stock Inventory Batch (Recommended)
+                  </label>
+                  <Link href="/admin/stock" className="text-[11px] font-semibold text-primary hover:underline">
+                    + Manage Stock Batches
+                  </Link>
+                </div>
+                <select
+                  value={stockGroupId}
+                  onChange={(e) => {
+                    const nextId = e.target.value;
+                    setStockGroupId(nextId);
+                    const grp = stockGroups.find((g) => g.id === nextId);
+                    if (grp) {
+                      setInventory(String(grp.totalQuantity ?? 0));
+                      const grpColors = Array.from(
+                        new Set<string>((grp.items || []).map((i: any) => i.color?.name).filter(Boolean))
+                      );
+                      const grpSizes = Array.from(
+                        new Set<string>((grp.items || []).map((i: any) => i.size?.name).filter(Boolean))
+                      );
+                      if (grpColors.length > 0) setColors(grpColors);
+                      if (grpSizes.length > 0) setSizes(grpSizes);
+                    }
+                  }}
+                  className="flex h-10 w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground"
+                >
+                  <option value="">— Manual / Legacy Stock (No Batch Linked) —</option>
+                  {stockGroups.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.name} ({g.category}) — {g.totalQuantity} pcs left ({g.colorCount} Colors × {g.sizeCount} Sizes)
+                    </option>
+                  ))}
+                </select>
+                {stockGroupId && (() => {
+                  const sel = stockGroups.find((g) => g.id === stockGroupId);
+                  if (!sel) return null;
+                  return (
+                    <p className="text-[11px] text-muted-foreground">
+                      Live availability synced automatically: <strong>{sel.totalQuantity} pcs</strong> across{" "}
+                      <strong>{sel.colorCount} colors</strong> × <strong>{sel.sizeCount} sizes</strong>. Orders deduct from this batch; Rejected/Cancelled orders auto-restore.
+                    </p>
+                  );
+                })()}
               </div>
 
               <div className="space-y-3">

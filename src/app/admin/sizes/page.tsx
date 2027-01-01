@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Plus, Search, Edit, Trash2, Loader2, Ruler } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,6 +23,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useQueryClient } from "@tanstack/react-query";
+import { invalidateMetaCaches, useAdminSizesQuery } from "@/hooks/use-queries";
 import { adminApi } from "@/lib/api";
 import { showToast } from "@/lib/toast";
 
@@ -40,29 +42,20 @@ interface SizeItem {
 }
 
 export default function MasterSizesPage() {
-  const [sizes, setSizes] = useState<SizeItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
+  const sizesQuery = useAdminSizesQuery();
+  const sizes: SizeItem[] = Array.isArray(sizesQuery.data) ? sizesQuery.data : [];
+  const loading = sizesQuery.isLoading;
   const [submitting, setSubmitting] = useState(false);
   const [showDialog, setShowDialog] = useState(false);
   const [editingSize, setEditingSize] = useState<SizeItem | null>(null);
   const [name, setName] = useState("");
   const [search, setSearch] = useState("");
 
-  const fetchSizes = async () => {
-    try {
-      setLoading(true);
-      const data = await adminApi.getSizes();
-      setSizes(Array.isArray(data) ? data : []);
-    } catch (err) {
-      showToast.error("Failed to load sizes", err);
-    } finally {
-      setLoading(false);
-    }
+  const fetchSizes = () => {
+    invalidateMetaCaches(queryClient);
+    void sizesQuery.refetch();
   };
-
-  useEffect(() => {
-    fetchSizes();
-  }, []);
 
   const resetForm = () => {
     setEditingSize(null);

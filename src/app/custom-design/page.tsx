@@ -257,10 +257,12 @@ export default function CustomDesignPage() {
                 <span className="text-primary font-mono text-lg">₹999.00</span>
               </div>
               {isInCart ? (
-                <Button asChild className="w-full h-14 text-sm font-black uppercase tracking-widest bg-green-600 hover:bg-green-700 text-white rounded-xl active-scale">
-                  <Link href="/cart" className="flex items-center justify-center">
-                    <ShoppingCart className="w-4.5 h-4.5 mr-2" /> View in Cart
-                  </Link>
+                <Button
+                  type="button"
+                  onClick={() => cart.openCart()}
+                  className="w-full h-14 text-sm font-black uppercase tracking-widest bg-green-600 hover:bg-green-700 text-white rounded-xl active-scale flex items-center justify-center"
+                >
+                  <ShoppingCart className="w-4.5 h-4.5 mr-2" /> View in Cart
                 </Button>
               ) : (
                 <Button onClick={handleAddToCart} className="w-full h-14 text-sm font-black uppercase tracking-widest bg-primary hover:bg-primary/95 rounded-xl active-scale">

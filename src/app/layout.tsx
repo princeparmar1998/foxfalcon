@@ -29,6 +29,8 @@ import { Providers } from "@/components/providers";
 import Navbar from "@/components/navbar";
 import Footer from "@/components/footer";
 import { WhatsAppFloat } from "@/components/WhatsAppFloat";
+import { OfflineOverlay } from "@/components/OfflineOverlay";
+import { CartDrawer } from "@/components/CartDrawer";
 
 export const metadata: Metadata = {
   title: "Knightos | Men's Luxury Streetwear & Fashion",
@@ -67,10 +69,10 @@ export default function RootLayout({
         className="antialiased min-h-screen flex flex-col font-sans"
       >
         <Providers>
-          <div className="fixed top-0 left-0 right-0 z-[60] bg-primary text-primary-foreground py-1.5 px-3 md:px-5 lg:px-6 overflow-hidden">
+          <div className="fixed top-0 left-0 right-0 z-[60] h-[28px] flex items-center bg-primary text-primary-foreground px-3 md:px-5 lg:px-6 overflow-hidden">
             <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent animate-[shimmer_2.8s_linear_infinite] pointer-events-none" />
-            <div className="max-w-7xl mx-auto flex items-center justify-center gap-3 text-center relative">
-              <span className="text-[9px] md:text-[10px] font-black uppercase tracking-[0.15em]">
+            <div className="max-w-7xl mx-auto w-full flex items-center justify-center gap-2 sm:gap-3 text-center relative">
+              <span className="text-[9px] md:text-[10px] font-black uppercase tracking-[0.12em] sm:tracking-[0.15em] whitespace-nowrap">
                 FREE SHIPPING ON ORDERS ABOVE ₹999
               </span>
               <span className="hidden sm:inline text-primary-foreground/50">|</span>
@@ -89,6 +91,8 @@ export default function RootLayout({
           </main>
           <Footer />
           <WhatsAppFloat />
+          <CartDrawer />
+          <OfflineOverlay />
         </Providers>
       </body>
     </html>

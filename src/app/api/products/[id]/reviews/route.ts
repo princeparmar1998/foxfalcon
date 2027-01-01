@@ -1,29 +1,19 @@
 import { NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { getSessionOrJwt } from "@/lib/jwt-auth";
 import { db } from "@/lib/db";
+import { getCachedReviews } from "@/lib/queries";
+import { notifyNewReview } from "@/lib/notifications";
 
 export const dynamic = "force-dynamic";
 
-// GET: Fetch reviews for a specific product
+// GET: Fetch reviews for a specific product (cached)
 export async function GET(
   req: Request,
   { params }: { params: { id: string } }
 ) {
   try {
-    const reviews = await db.review.findMany({
-      where: { productId: params.id },
-      include: {
-        user: {
-          select: {
-            name: true,
-            email: true,
-            image: true,
-          },
-        },
-      },
-      orderBy: { createdAt: "desc" },
-    });
-
+    const reviews = await getCachedReviews(params.id);
     return NextResponse.json(reviews);
   } catch (error) {
     console.error("[REVIEWS_GET]", error);
@@ -86,6 +76,14 @@ export async function POST(
       },
     });
 
+    revalidateTag(`reviews-${params.id}`);
+    revalidateTag("reviews");
+    notifyNewReview({
+      productId: params.id,
+      productName: product.name,
+      rating: parseInt(rating),
+      reviewerName: session.user.name || session.user.email,
+    }).catch(() => {});
     return NextResponse.json(review);
   } catch (error) {
     console.error("[REVIEWS_POST]", error);
@@ -138,6 +136,8 @@ export async function PUT(
       },
     });
 
+    revalidateTag(`reviews-${params.id}`);
+    revalidateTag("reviews");
     return NextResponse.json(updatedReview);
   } catch (error) {
     console.error("[REVIEWS_PUT]", error);
@@ -180,6 +180,8 @@ export async function DELETE(
       where: { id: review.id },
     });
 
+    revalidateTag(`reviews-${params.id}`);
+    revalidateTag("reviews");
     return NextResponse.json({ message: "Review deleted successfully" });
   } catch (error) {
     console.error("[REVIEWS_DELETE]", error);

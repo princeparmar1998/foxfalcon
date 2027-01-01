@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  Bookmark,
+  Heart,
   ShoppingBag,
   MapPin,
   Search,
@@ -25,7 +25,10 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useCart } from "@/hooks/use-cart";
 import { useWishlist } from "@/hooks/use-wishlist";
+import { usePrefetchCatalog } from "@/hooks/use-queries";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { KnightosSlashLogo } from "@/components/KnightosSlashLogo";
+import { NotificationBell } from "@/components/NotificationBell";
 
 const Navbar = () => {
   const { data: session } = useSession();
@@ -38,6 +41,7 @@ const Navbar = () => {
 
   const cart = useCart();
   const wishlist = useWishlist();
+  const prefetchCatalog = usePrefetchCatalog();
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => { setMounted(true); }, []);
@@ -66,7 +70,7 @@ const Navbar = () => {
   ];
 
   return (
-    <header className="fixed top-[38px] left-0 right-0 z-[55] transition-all duration-300">
+    <header className="fixed top-[28px] left-0 right-0 z-[55] transition-all duration-300">
       {/* Top ambient glow strip */}
       <div
         aria-hidden="true"
@@ -77,22 +81,24 @@ const Navbar = () => {
       <motion.nav
         initial={false}
         animate={{
-          backgroundColor: isScrolled ? "hsl(var(--background) / 0.88)" : "transparent",
+          backgroundColor: isScrolled ? "hsl(var(--background) / 0.92)" : "transparent",
           backdropFilter: isScrolled ? "blur(16px)" : "blur(0px)",
-          borderColor: isScrolled ? "hsl(var(--border) / 0.3)" : "transparent",
+          borderColor: isScrolled ? "hsl(var(--border) / 0.35)" : "transparent",
           boxShadow: isScrolled ? "0 4px 32px -8px rgba(0,0,0,0.12)" : "none"
         }}
         transition={{ duration: 0.4 }}
-        className="w-full px-3 md:px-5 lg:px-6 py-3.5 transition-all duration-400 border-b"
+        className="w-full px-2 sm:px-4 md:px-5 lg:px-6 py-2.5 sm:py-3.5 transition-all duration-400 border-b"
       >
-        <div className="w-full flex items-center justify-between gap-4">
+        <div className="w-full flex items-center justify-between gap-1 sm:gap-4">
 
           {/* Left: Nav links */}
-          <div className="flex items-center gap-6 md:gap-8 flex-1">
+          <div className="flex items-center gap-4 md:gap-8 shrink-0 sm:flex-1">
             {navLinks.map((link) => (
               <Link
                 key={link.href}
                 href={link.href}
+                onMouseEnter={link.href.startsWith("/shop") ? prefetchCatalog : undefined}
+                onTouchStart={link.href.startsWith("/shop") ? prefetchCatalog : undefined}
                 className={cn(
                   "text-[11px] md:text-xs font-semibold tracking-[0.15em] uppercase transition-colors hidden sm:block",
                   pathname === link.href
@@ -125,44 +131,15 @@ const Navbar = () => {
             </button>
           </div>
 
-          {/* Center: Wordmark logo */}
-          <div className="flex items-center justify-center shrink-0">
-            <Link id="main-nav-logo" href="/" className="group flex flex-col items-center select-none">
-              <motion.span
-                whileHover={{ scale: 1.02 }}
-                transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-                className="font-montserrat font-black tracking-[0.2em] md:tracking-[0.24em] text-xl md:text-2xl lg:text-3xl uppercase text-foreground leading-none block"
-              >
-                KNIGHTOS
-              </motion.span>
+          {/* Center: Animated Sword-Slash Wordmark logo */}
+          <div className="flex items-center justify-center shrink-0 min-w-0">
+            <Link id="main-nav-logo" href="/" className="group flex flex-col items-center select-none" aria-label="KNIGHTOS Home">
+              <KnightosSlashLogo />
             </Link>
           </div>
 
           {/* Right: Actions */}
-          <div className="flex items-center gap-3 md:gap-4 flex-1 justify-end">
-
-            <a
-              href="tel:+919958958313"
-              className="hidden lg:flex items-center gap-2 text-[11px] font-semibold text-foreground/80 hover:text-foreground transition-colors"
-            >
-              <span className="hidden xl:inline">+91 9958958313</span>
-              <span className="xl:hidden">Call</span>
-            </a>
-
-            {/* Knightos emblem badge */}
-            <Link
-              href="/custom-design"
-              className="hidden lg:flex items-center justify-center w-8 h-8 rounded-full bg-foreground text-background hover:scale-108 active:scale-95 transition-all shadow-md hover:shadow-lg"
-              title="Knightos Creator Lab"
-            >
-              <Image
-                src="/logo-icon.png?v=11"
-                alt="Knightos Emblem"
-                width={20}
-                height={20}
-                className="invert dark:invert-0 object-contain"
-              />
-            </Link>
+          <div className="flex items-center gap-0.5 sm:gap-2 md:gap-4 shrink-0 sm:flex-1 justify-end">
 
             {/* Store locator */}
             <Link
@@ -176,18 +153,21 @@ const Navbar = () => {
             {/* Search */}
             <button
               onClick={() => setIsSearchOpen(!isSearchOpen)}
-              className="p-2 text-foreground/75 hover:text-foreground transition-colors hover:scale-110 active:scale-95"
+              className="p-1.5 sm:p-2 text-foreground/75 hover:text-foreground transition-colors hover:scale-110 active:scale-95"
               aria-label="Search"
             >
-              <Search className="w-[18px] h-[18px]" strokeWidth={1.75} />
+              <Search className="w-[17px] h-[17px] sm:w-[18px] sm:h-[18px]" strokeWidth={1.75} />
             </button>
+
+            {/* Real-time Notifications Bell (shown when signed in) */}
+            {session && <NotificationBell scope="all" />}
 
             {/* Account */}
             {session ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <button className="p-2 text-foreground/75 hover:text-foreground transition-colors focus:outline-none hover:scale-110 active:scale-95" aria-label="User Account">
-                    <User className="w-[18px] h-[18px]" strokeWidth={1.75} />
+                  <button className="p-1.5 sm:p-2 text-foreground/75 hover:text-foreground transition-colors focus:outline-none hover:scale-110 active:scale-95" aria-label="User Account">
+                    <User className="w-[17px] h-[17px] sm:w-[18px] sm:h-[18px]" strokeWidth={1.75} />
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-56 bg-card/95 backdrop-blur-xl border border-border rounded-2xl p-2 shadow-2xl text-card-foreground">
@@ -199,6 +179,9 @@ const Navbar = () => {
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild className="rounded-lg cursor-pointer my-1 text-xs font-medium">
                     <Link href="/orders">My Orders</Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild className="rounded-lg cursor-pointer my-1 text-xs font-medium">
+                    <Link href="/track-order">Track Order</Link>
                   </DropdownMenuItem>
                   {isAdmin && (
                     <DropdownMenuItem asChild className="rounded-lg cursor-pointer my-1 text-xs font-medium text-primary">
@@ -214,21 +197,21 @@ const Navbar = () => {
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : (
-              <Link href="/login" className="p-2 text-foreground/75 hover:text-foreground transition-colors hover:scale-110 active:scale-95" title="Sign In">
-                <User className="w-[18px] h-[18px]" strokeWidth={1.75} />
+              <Link href="/login" className="p-1.5 sm:p-2 text-foreground/75 hover:text-foreground transition-colors hover:scale-110 active:scale-95" title="Sign In">
+                <User className="w-[17px] h-[17px] sm:w-[18px] sm:h-[18px]" strokeWidth={1.75} />
               </Link>
             )}
 
-            {/* Wishlist */}
-            <Link href="/wishlist" className="relative p-2 text-foreground/75 hover:text-foreground transition-colors hover:scale-110 active:scale-95" title="Wishlist">
-              <Bookmark className="w-[18px] h-[18px]" strokeWidth={1.75} />
+            {/* Favorites */}
+            <Link href="/wishlist" className="relative p-1.5 sm:p-2 text-foreground/75 hover:text-foreground transition-colors hover:scale-110 active:scale-95" title="Favorites" aria-label="Favorites">
+              <Heart className="w-[17px] h-[17px] sm:w-[18px] sm:h-[18px]" strokeWidth={1.75} />
               <AnimatePresence>
                 {wishlistCount > 0 && (
                   <motion.span
                     initial={{ scale: 0, opacity: 0 }}
                     animate={{ scale: 1, opacity: 1 }}
                     exit={{ scale: 0, opacity: 0 }}
-                    className="absolute top-1 right-1 w-3.5 h-3.5 bg-foreground text-background text-[8px] font-black rounded-full flex items-center justify-center"
+                    className="absolute top-0.5 right-0.5 sm:top-1 sm:right-1 w-3.5 h-3.5 bg-foreground text-background text-[8px] font-black rounded-full flex items-center justify-center"
                   >
                     {wishlistCount}
                   </motion.span>
@@ -236,22 +219,28 @@ const Navbar = () => {
               </AnimatePresence>
             </Link>
 
-            {/* Cart */}
-            <Link href="/cart" className="relative p-2 text-foreground/75 hover:text-foreground transition-colors hover:scale-110 active:scale-95" title="Cart">
-              <ShoppingBag className="w-[18px] h-[18px]" strokeWidth={1.75} />
+            {/* Cart (opens right-side drawer) */}
+            <button
+              type="button"
+              onClick={() => cart.openCart()}
+              aria-label="Open cart"
+              className="relative p-1.5 sm:p-2 text-foreground/75 hover:text-foreground transition-colors hover:scale-110 active:scale-95"
+              title="Cart"
+            >
+              <ShoppingBag className="w-[17px] h-[17px] sm:w-[18px] sm:h-[18px]" strokeWidth={1.75} />
               <AnimatePresence>
                 {cartCount > 0 && (
                   <motion.span
                     initial={{ scale: 0, opacity: 0 }}
                     animate={{ scale: 1, opacity: 1 }}
                     exit={{ scale: 0, opacity: 0 }}
-                    className="absolute top-1 right-1 w-3.5 h-3.5 bg-foreground text-background text-[8px] font-black rounded-full flex items-center justify-center"
+                    className="absolute top-0.5 right-0.5 sm:top-1 sm:right-1 w-3.5 h-3.5 bg-foreground text-background text-[8px] font-black rounded-full flex items-center justify-center"
                   >
                     {cartCount}
                   </motion.span>
                 )}
               </AnimatePresence>
-            </Link>
+            </button>
 
             {/* Desktop hamburger */}
             <button
@@ -327,6 +316,7 @@ const Navbar = () => {
                     >
                       <Link
                         href={link.href}
+                        onMouseEnter={link.href.startsWith("/shop") ? prefetchCatalog : undefined}
                         onClick={() => setIsMobileMenuOpen(false)}
                         className="text-lg md:text-xl font-medium tracking-tight hover:text-primary transition-colors block"
                       >
@@ -379,15 +369,6 @@ const Navbar = () => {
                       </Link>
                     </motion.li>
                   ))}
-                  <motion.li
-                    initial={{ opacity: 0, x: -8 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ duration: 0.3, delay: 0.3 }}
-                  >
-                    <a href="tel:+919958958313" onClick={() => setIsMobileMenuOpen(false)} className="hover:text-primary transition-colors">
-                      Call: +91 9958958313
-                    </a>
-                  </motion.li>
                 </ul>
               </div>
 

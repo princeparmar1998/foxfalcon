@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import {
   Search,
   Users,
@@ -39,32 +39,16 @@ import {
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { adminApi } from "@/lib/api";
-import { showToast } from "@/lib/toast";
+import { useAdminCustomersQuery } from "@/hooks/use-queries";
 import { cn } from "@/lib/utils";
 
 export default function AdminCustomersPage() {
-  const [customers, setCustomers] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const customersQuery = useAdminCustomersQuery();
+  const customers: any[] = Array.isArray(customersQuery.data) ? customersQuery.data : [];
+  const loading = customersQuery.isLoading;
   const [search, setSearch] = useState("");
   const [selectedCustomer, setSelectedCustomer] = useState<any | null>(null);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
-
-  const fetchCustomers = async () => {
-    try {
-      setLoading(true);
-      const data = await adminApi.getCustomers();
-      setCustomers(data);
-    } catch (err) {
-      showToast.error("Failed to load customers", err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchCustomers();
-  }, []);
 
   const filtered = customers.filter(
     (c) =>

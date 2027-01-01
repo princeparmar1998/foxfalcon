@@ -1,6 +1,7 @@
 import { getCachedProductById, getCachedReviews, getCachedProducts } from "@/lib/queries";
 import { Metadata } from "next";
 import ProductDetailClient from "@/components/ProductDetailClient";
+import { getEffectiveProductStocks } from "@/lib/stock";
 import { notFound } from "next/navigation";
 
 interface ProductDetailPageProps {
@@ -67,10 +68,10 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
   }
 
   const serializeProduct = (p: NonNullable<typeof productData>) => {
-    const stocks = p.stocks || [];
+    const stocks = getEffectiveProductStocks(p);
     const inventory = stocks.reduce((sum, s) => sum + (s.quantity || 0), 0);
-    const sizes = Array.from(new Set(stocks.map((s) => s.size?.name).filter((v): v is string => Boolean(v))));
-    const colors = Array.from(new Set(stocks.map((s) => s.color?.name).filter((v): v is string => Boolean(v))));
+    const sizes = Array.from(new Set(stocks.map((s) => s.size).filter(Boolean)));
+    const colors = Array.from(new Set(stocks.map((s) => s.color).filter(Boolean)));
 
     return {
       id: p.id,
@@ -82,6 +83,13 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
       inventory,
       sizes,
       colors,
+      stocks: stocks.map((s) => ({
+        id: s.id,
+        color: s.color,
+        hexCode: s.hexCode,
+        size: s.size,
+        quantity: s.quantity,
+      })),
       isFeatured: p.isFeatured,
       createdAt: typeof p.createdAt === "string" ? p.createdAt : (p.createdAt as Date).toISOString(),
       updatedAt: typeof p.updatedAt === "string" ? p.updatedAt : (p.updatedAt as Date).toISOString(),

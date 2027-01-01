@@ -6,12 +6,13 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import { DeveloperModal } from "./modal-developer";
 import { ArrowUpRight, MessageCircle, Phone, ExternalLink } from "lucide-react";
+import { KnightosBag3D } from "./KnightosBag3D";
 
 const Footer = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   return (
-    <footer className="w-full bg-[#f4f4f4] dark:bg-[#0c1017] text-foreground border-t border-border/40 mt-16 md:mt-24 pt-16 pb-8 transition-colors duration-300">
+    <footer className="w-full bg-[#f4f4f4] dark:bg-[#0c1017] text-foreground border-t border-border/40 mt-14 md:mt-24 pt-12 sm:pt-16 pb-24 sm:pb-10 transition-colors duration-300">
       <div className="w-full px-4 md:px-6 lg:px-8">
 
         {/* Brand ticker / marquee strip */}
@@ -41,11 +42,6 @@ const Footer = () => {
               Connect with us
             </h4>
             <ul className="space-y-2.5 text-xs md:text-sm text-muted-foreground font-medium">
-              <li>
-                <a href="tel:+919958958313" className="hover:text-foreground transition-colors flex items-center gap-1">
-                  Call <span className="text-[11px] opacity-60">(+91 9958958313)</span>
-                </a>
-              </li>
               <li>
                 <a href="https://wa.me/919958958313" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors flex items-center gap-1.5 group/link">
                   <MessageCircle className="w-3.5 h-3.5 text-green-500 group-hover/link:scale-110 transition-transform" />
@@ -128,30 +124,20 @@ const Footer = () => {
                 </p>
               </div>
 
-              <motion.div
-                whileHover={{ scale: 1.04, rotate: 1 }}
-                transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-                className="relative w-36 h-36 lg:w-44 lg:h-44 rounded-2xl overflow-hidden bg-white/40 dark:bg-card/40 border border-border/40 shadow-lg"
-              >
-                <Image
-                  src="/bluorng/shopping_bag.jpg"
-                  alt="Knightos Luxury Paper Shopping Bag"
-                  fill
-                  className="object-contain p-2"
-                  sizes="(max-width: 768px) 140px, 180px"
-                />
-              </motion.div>
+              <div className="relative w-40 h-40 lg:w-48 lg:h-48 flex items-center justify-center">
+                <KnightosBag3D className="w-full h-full" />
+              </div>
             </div>
           </div>
 
         </div>
 
         {/* Bottom bar */}
-        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-muted-foreground">
+        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-muted-foreground text-center sm:text-left">
           <p className="tracking-wide">
             &copy; {new Date().getFullYear()} KNIGHTOS RETAIL PRIVATE LIMITED, ALL RIGHTS RESERVED
           </p>
-          <div className="flex items-center gap-6">
+          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
             <Link href="/privacy" className="hover:text-foreground transition-colors">Privacy Policy</Link>
             <Link href="/terms" className="hover:text-foreground transition-colors">Terms of Use</Link>
             <button

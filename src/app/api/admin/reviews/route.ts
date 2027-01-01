@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { getSessionOrJwt } from "@/lib/jwt-auth";
 import { db } from "@/lib/db";
 
@@ -54,10 +55,12 @@ export async function DELETE(req: Request) {
       return new NextResponse("Review ID is required", { status: 400 });
     }
 
-    await db.review.delete({
+    const deleted = await db.review.delete({
       where: { id: reviewId },
     });
 
+    revalidateTag("reviews");
+    revalidateTag(`reviews-${deleted.productId}`);
     return NextResponse.json({ message: "Review deleted successfully by Admin" });
   } catch (error) {
     console.error("[ADMIN_REVIEWS_DELETE]", error);

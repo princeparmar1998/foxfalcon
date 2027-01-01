@@ -12,6 +12,16 @@ export const getCachedProducts = unstable_cache(
       },
       include: {
         category: true,
+        stockGroup: {
+          include: {
+            items: {
+              include: {
+                color: true,
+                size: true,
+              },
+            },
+          },
+        },
         stocks: {
           include: {
             color: true,
@@ -34,6 +44,16 @@ export const getCachedProductById = (id: string) => unstable_cache(
       where: { id },
       include: {
         category: true,
+        stockGroup: {
+          include: {
+            items: {
+              include: {
+                color: true,
+                size: true,
+              },
+            },
+          },
+        },
         stocks: {
           include: {
             color: true,

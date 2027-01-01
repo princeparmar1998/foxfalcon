@@ -60,7 +60,7 @@ export function ShopListing({ initialProducts }: ShopListingProps) {
   const [visibleCount, setVisibleCount] = useState(32);
   const [similarProduct, setSimilarProduct] = useState<any | null>(null);
   const [viewMode, setViewMode] = useState<"large" | "compact">("large");
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(false);
 
   // Quick View State
   const [quickViewProduct, setQuickViewProduct] = useState<any | null>(null);
@@ -88,8 +88,8 @@ export function ShopListing({ initialProducts }: ShopListingProps) {
       if (sortParam && ["newest", "price_asc", "price_desc"].includes(sortParam)) {
         setSortBy(sortParam);
       }
-      // Simulate loading
-      setTimeout(() => setIsLoading(false), 500);
+      // Product data is already server-rendered from cache; avoid artificial delay
+      setIsLoading(false);
     }
   }, []);
 
@@ -154,7 +154,7 @@ export function ShopListing({ initialProducts }: ShopListingProps) {
     });
 
   return (
-    <div className="w-full px-2 sm:px-3 md:px-4 lg:px-5 xl:px-6 pt-22 md:pt-24 pb-20 bg-background text-foreground">
+    <div className="w-full px-3 sm:px-4 md:px-5 lg:px-6 pt-[96px] sm:pt-[104px] md:pt-[112px] pb-24 bg-background text-foreground">
 
       {/* Top Header Row matching Home page design */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 md:gap-6 mb-6">

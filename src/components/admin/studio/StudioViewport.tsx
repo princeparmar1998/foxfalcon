@@ -10,18 +10,22 @@ import React, {
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 import { DecalGeometry } from "three/examples/jsm/geometries/DecalGeometry.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { Loader2, MousePointerClick } from "lucide-react";
+import { resolveAssetUrl } from "@/lib/assets";
 import { useStudioStore } from "@/store/use-studio-store";
 import {
   buildLayerTexture,
+  buildNeckLabelTexture,
   createContactShadowTexture,
   createFabricMaps,
   createGoboTexture,
   createStudioBackdropMaps,
+  getFallbackStudioTextures,
 } from "@/lib/studio/materials";
-import type { CameraViewPreset, PrintZoneConfig } from "@/lib/studio/types";
+import { DEFAULT_NECK_LABEL, type CameraViewPreset, type PrintZoneConfig } from "@/lib/studio/types";
 
 export interface StudioViewportHandle {
   resetCamera: () => void;
@@ -134,8 +138,11 @@ export const StudioViewport = forwardRef<
     controls: OrbitControls;
     garmentRoot: THREE.Group;
     garmentMeshes: THREE.Mesh[];
+    garmentUvDensity: number;
     decalGroup: THREE.Group;
     decalMeshes: THREE.Mesh[];
+    neckLabelMesh: THREE.Mesh;
+    neckAnchorPos: THREE.Vector3;
     knitGroup: THREE.Group;
     clipPlane: THREE.Plane;
     keyLight: THREE.SpotLight;
@@ -145,11 +152,20 @@ export const StudioViewport = forwardRef<
     ambientLight: THREE.AmbientLight;
     hemiLight: THREE.HemisphereLight;
     cycMesh: THREE.Mesh;
+    shadowPlaneMesh: THREE.Mesh;
     contactShadowMesh: THREE.Mesh;
+    bgImageTex: THREE.Texture | null;
     goboCache: Record<string, THREE.CanvasTexture>;
     animState: {
       elapsed: number;
       isRecording: boolean;
+      cameraTween: {
+        fromPos: THREE.Vector3;
+        toPos: THREE.Vector3;
+        fromTarget: THREE.Vector3;
+        toTarget: THREE.Vector3;
+        progress: number;
+      } | null;
     };
   } | null>(null);
 
@@ -170,21 +186,40 @@ export const StudioViewport = forwardRef<
     activeGarment,
   };
 
-  const applyCameraPreset = (view: CameraViewPreset) => {
+  const applyCameraPreset = (view: CameraViewPreset, immediate = false) => {
     const ctx = threeRef.current;
     if (!ctx) return;
     const dist = 3.55;
-    const map: Record<CameraViewPreset, [number, number, number]> = {
-      front: [0, 0.1, dist],
-      back: [0, 0.1, -dist],
-      left: [-dist, 0.14, 0],
-      right: [dist, 0.14, 0],
-      iso: [dist * 0.72, 0.55, dist * 0.72],
+    const neckAnchor = ctx.neckAnchorPos || new THREE.Vector3(0, 0.85, -0.2);
+    const map: Record<CameraViewPreset, { pos: [number, number, number]; target: [number, number, number] }> = {
+      front: { pos: [0, 0.1, dist], target: [0, 0.02, 0] },
+      back: { pos: [0, 0.1, -dist], target: [0, 0.02, 0] },
+      left: { pos: [-dist, 0.14, 0], target: [0, 0.02, 0] },
+      right: { pos: [dist, 0.14, 0], target: [0, 0.02, 0] },
+      iso: { pos: [dist * 0.72, 0.55, dist * 0.72], target: [0, 0.02, 0] },
+      neck: {
+        pos: [0, neckAnchor.y + 0.42, neckAnchor.z + 1.08],
+        target: [0, neckAnchor.y - 0.02, neckAnchor.z],
+      },
     };
-    const [x, y, z] = map[view] || map.front;
-    ctx.camera.position.set(x, y, z);
-    ctx.controls.target.set(0, 0.02, 0);
-    ctx.controls.update();
+    const cfg = map[view] || map.front;
+    const targetPos = new THREE.Vector3(...cfg.pos);
+    const targetLook = new THREE.Vector3(...cfg.target);
+
+    if (immediate) {
+      ctx.animState.cameraTween = null;
+      ctx.camera.position.copy(targetPos);
+      ctx.controls.target.copy(targetLook);
+      ctx.controls.update();
+    } else {
+      ctx.animState.cameraTween = {
+        fromPos: ctx.camera.position.clone(),
+        toPos: targetPos,
+        fromTarget: ctx.controls.target.clone(),
+        toTarget: targetLook,
+        progress: 0,
+      };
+    }
   };
 
   // 1. Initialize WebGL Scene once
@@ -242,10 +277,7 @@ export const StudioViewport = forwardRef<
 
     const keyLight = new THREE.SpotLight("#fffcf7", 52, 24, Math.PI / 3.4, 0.65, 1.35);
     keyLight.position.set(2.5, 3.4, 3.6);
-    keyLight.castShadow = true;
-    keyLight.shadow.mapSize.set(2048, 2048);
-    keyLight.shadow.bias = -0.0004;
-    keyLight.shadow.normalBias = 0.02;
+    keyLight.castShadow = false;
     scene.add(keyLight);
     scene.add(keyLight.target);
 
@@ -274,31 +306,64 @@ export const StudioViewport = forwardRef<
       envMapIntensity: 0.35,
     });
     const cycMesh = new THREE.Mesh(cycGeo, cycMat);
-    cycMesh.receiveShadow = true;
+    cycMesh.receiveShadow = false;
     scene.add(cycMesh);
 
-    // Soft radial contact shadow directly beneath the garment
+    // Shadow planes kept disabled (studio renders clean garment without backdrop/floor shadows)
+    const shadowPlaneGeo = new THREE.PlaneGeometry(14, 14);
+    const shadowPlaneMat = new THREE.ShadowMaterial({ opacity: 0 });
+    const shadowPlaneMesh = new THREE.Mesh(shadowPlaneGeo, shadowPlaneMat);
+    shadowPlaneMesh.rotation.x = -Math.PI / 2;
+    shadowPlaneMesh.position.y = -1.158;
+    shadowPlaneMesh.receiveShadow = false;
+    shadowPlaneMesh.visible = false;
+    scene.add(shadowPlaneMesh);
+
     const contactTex = createContactShadowTexture();
     const contactGeo = new THREE.PlaneGeometry(2.4, 2.4);
     const contactMat = new THREE.MeshBasicMaterial({
       map: contactTex,
       transparent: true,
       depthWrite: false,
-      opacity: 0.72,
+      opacity: 0,
     });
     const contactShadowMesh = new THREE.Mesh(contactGeo, contactMat);
     contactShadowMesh.rotation.x = -Math.PI / 2;
     contactShadowMesh.position.y = -1.155;
+    contactShadowMesh.visible = false;
     scene.add(contactShadowMesh);
 
     const garmentRoot = new THREE.Group();
     const decalGroup = new THREE.Group();
     const knitGroup = new THREE.Group();
+    const clipPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 10);
+
+    // 3D Curved Woven Neck Tag / Label Mesh inside collar
+    const neckGeo = new THREE.PlaneGeometry(0.24, 0.15, 10, 4);
+    const nPos = neckGeo.getAttribute("position") as THREE.BufferAttribute;
+    for (let i = 0; i < nPos.count; i++) {
+      const vx = nPos.getX(i);
+      const vy = nPos.getY(i);
+      // Slight concave curve to hug collar + gentle drape downward
+      nPos.setZ(i, -(vx * vx) * 1.1 - Math.max(0, -vy) * 0.05);
+    }
+    neckGeo.computeVertexNormals();
+    const neckMat = new THREE.MeshStandardMaterial({
+      color: "#ffffff",
+      roughness: 0.78,
+      metalness: 0.0,
+      side: THREE.DoubleSide,
+      clippingPlanes: [clipPlane],
+    });
+    const neckLabelMesh = new THREE.Mesh(neckGeo, neckMat);
+    neckLabelMesh.position.set(0, 0.86, -0.2);
+    neckLabelMesh.rotation.x = -0.14;
+    neckLabelMesh.castShadow = false;
+
     garmentRoot.add(decalGroup);
+    garmentRoot.add(neckLabelMesh);
     garmentRoot.add(knitGroup);
     scene.add(garmentRoot);
-
-    const clipPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 10);
 
     const goboCache: Record<string, THREE.CanvasTexture> = {
       venetian: createGoboTexture("venetian"),
@@ -312,8 +377,11 @@ export const StudioViewport = forwardRef<
       controls,
       garmentRoot,
       garmentMeshes: [],
+      garmentUvDensity: 0.32,
       decalGroup,
       decalMeshes: [],
+      neckLabelMesh,
+      neckAnchorPos: new THREE.Vector3(0, 0.86, -0.2),
       knitGroup,
       clipPlane,
       keyLight,
@@ -323,9 +391,11 @@ export const StudioViewport = forwardRef<
       ambientLight,
       hemiLight,
       cycMesh,
+      shadowPlaneMesh,
       contactShadowMesh,
+      bgImageTex: null,
       goboCache,
-      animState: { elapsed: 0, isRecording: false },
+      animState: { elapsed: 0, isRecording: false, cameraTween: null },
     };
 
     // Click-to-place raycaster
@@ -372,6 +442,21 @@ export const StudioViewport = forwardRef<
 
     renderer.domElement.addEventListener("pointerdown", handlePointerDown);
 
+    const applyCoverToBgTexture = (tex: THREE.Texture, viewW: number, viewH: number) => {
+      const img = tex.image as { width?: number; height?: number } | undefined;
+      if (!img?.width || !img?.height || viewW <= 0 || viewH <= 0) return;
+      const imgAspect = img.width / img.height;
+      const viewAspect = viewW / viewH;
+      if (viewAspect > imgAspect) {
+        tex.repeat.set(1, imgAspect / viewAspect);
+        tex.offset.set(0, (1 - imgAspect / viewAspect) / 2);
+      } else {
+        tex.repeat.set(viewAspect / imgAspect, 1);
+        tex.offset.set((1 - viewAspect / imgAspect) / 2, 0);
+      }
+      tex.needsUpdate = true;
+    };
+
     const ro = new ResizeObserver(() => {
       if (!container || !threeRef.current) return;
       const w = container.clientWidth;
@@ -380,6 +465,9 @@ export const StudioViewport = forwardRef<
       threeRef.current.camera.aspect = w / h;
       threeRef.current.camera.updateProjectionMatrix();
       threeRef.current.renderer.setSize(w, h);
+      if (threeRef.current.bgImageTex) {
+        applyCoverToBgTexture(threeRef.current.bgImageTex, w, h);
+      }
     });
     ro.observe(container);
 
@@ -394,6 +482,18 @@ export const StudioViewport = forwardRef<
       if (!ctx) return;
       const st = latestStoreRef.current;
       const anim = st.animationConfig;
+
+      // Smooth cubic ease-out camera glide when clicking Front/Back/Side/Neck presets
+      if (ctx.animState.cameraTween) {
+        const tw = ctx.animState.cameraTween;
+        tw.progress = Math.min(1, tw.progress + dt * 3.2);
+        const ease = 1 - Math.pow(1 - tw.progress, 3);
+        ctx.camera.position.lerpVectors(tw.fromPos, tw.toPos, ease);
+        ctx.controls.target.lerpVectors(tw.fromTarget, tw.toTarget, ease);
+        if (tw.progress >= 1) {
+          ctx.animState.cameraTween = null;
+        }
+      }
 
       if (st.isPlaying && anim.type !== "none") {
         ctx.animState.elapsed += dt * (anim.speed || 1);
@@ -468,6 +568,12 @@ export const StudioViewport = forwardRef<
       contactTex.dispose();
       cycGeo.dispose();
       cycMat.dispose();
+      neckGeo.dispose();
+      neckMat.map?.dispose();
+      neckMat.dispose();
+      shadowPlaneGeo.dispose();
+      shadowPlaneMat.dispose();
+      if (threeRef.current?.bgImageTex) threeRef.current.bgImageTex.dispose();
       Object.values(goboCache).forEach((t) => t.dispose());
       renderer.dispose();
       threeRef.current = null;
@@ -495,9 +601,13 @@ export const StudioViewport = forwardRef<
       (c as THREE.Mesh).geometry?.dispose();
     });
 
+    const dracoLoader = new DRACOLoader();
+    dracoLoader.setDecoderPath("/draco/");
     const loader = new GLTFLoader();
+    loader.setDRACOLoader(dracoLoader);
+    const modelSrc = resolveAssetUrl(activeGarment.modelUrl);
     loader.load(
-      activeGarment.modelUrl,
+      modelSrc.includes("?") ? modelSrc : `${modelSrc}?v=draco2`,
       (gltf) => {
         if (cancelled || !threeRef.current) return;
 
@@ -533,21 +643,113 @@ export const StudioViewport = forwardRef<
               geo.computeVertexNormals();
             }
 
+            const isTrim = srcMesh.name.toLowerCase().includes("button");
+            const hasBakedNormal = Boolean(srcMat?.normalMap) && !isTrim;
+            const { flatNormal, whiteTex } = getFallbackStudioTextures();
+            const fabricUniforms = {
+              uDetailNormalMap: { value: flatNormal as THREE.Texture },
+              uDetailRepeat: { value: 32.0 },
+              uDetailNormalScale: { value: 1.0 },
+              uUseWashMap: { value: 0.0 },
+              uWashMap: { value: whiteTex as THREE.Texture },
+              uWashUvScale: { value: 0.04 },
+            };
+
             const mat = new THREE.MeshPhysicalMaterial({
-              color: new THREE.Color(useStudioStore.getState().garmentColor),
-              roughness: useStudioStore.getState().materialConfig.roughness,
+              color: isTrim
+                ? new THREE.Color("#E6DAC6")
+                : new THREE.Color(useStudioStore.getState().garmentColor),
+              roughness: isTrim ? 0.34 : useStudioStore.getState().materialConfig.roughness,
               metalness: 0.0,
-              sheen: Math.max(0.32, useStudioStore.getState().materialConfig.sheen),
+              sheen: isTrim ? 0.05 : Math.max(0.2, useStudioStore.getState().materialConfig.sheen),
               sheenRoughness: 0.72,
               sheenColor: new THREE.Color("#ffffff"),
-              envMapIntensity: 0.55,
-              side: THREE.DoubleSide,
+              envMapIntensity: isTrim ? 0.75 : 0.48,
+              side: isTrim ? THREE.FrontSide : THREE.DoubleSide,
               clippingPlanes: [ctx.clipPlane],
               clipShadows: true,
+              ...(hasBakedNormal ? { normalMap: srcMat!.normalMap } : {}),
             });
 
+            if (!isTrim) {
+              mat.userData.fabricUniforms = fabricUniforms;
+              mat.customProgramCacheKey = () =>
+                hasBakedNormal ? "garment-pbr-baked-v1" : "garment-pbr-v1";
+              mat.onBeforeCompile = (shader) => {
+                Object.assign(shader.uniforms, mat.userData.fabricUniforms);
+                shader.fragmentShader = shader.fragmentShader
+                  .replace(
+                    "#include <common>",
+                    `#include <common>
+uniform sampler2D uDetailNormalMap;
+uniform float uDetailRepeat;
+uniform float uDetailNormalScale;
+uniform float uUseWashMap;
+uniform sampler2D uWashMap;
+uniform float uWashUvScale;`
+                  )
+                  .replace(
+                    "#include <map_fragment>",
+                    `#include <map_fragment>
+#ifdef USE_MAP
+if (uUseWashMap > 0.5) {
+  diffuseColor.rgb *= texture2D(uWashMap, vMapUv * uWashUvScale).rgb;
+}
+#endif`
+                  );
+
+                if (hasBakedNormal) {
+                  shader.fragmentShader = shader.fragmentShader.replace(
+                    "#include <normal_fragment_maps>",
+                    `#ifdef USE_NORMALMAP_TANGENTSPACE
+  vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;
+  #if defined( USE_PACKED_NORMALMAP )
+    mapN = vec3( mapN.xy, sqrt( saturate( 1.0 - dot( mapN.xy, mapN.xy ) ) ) );
+  #endif
+  mapN.xy *= normalScale;
+  vec3 detailN = texture2D( uDetailNormalMap, vNormalMapUv * uDetailRepeat ).xyz * 2.0 - 1.0;
+  detailN.xy *= uDetailNormalScale;
+  mapN = normalize( vec3( mapN.xy + detailN.xy, mapN.z ) );
+  normal = normalize( tbn * mapN );
+#endif`
+                  );
+                }
+              };
+            }
+
+            // Compute median UV-to-world density so weave scale stays physically uniform across all GLBs
+            let meshUvDensity = 0.32;
+            const posForUv = geo.getAttribute("position") as THREE.BufferAttribute | undefined;
+            const uvForDensity = geo.getAttribute("uv") as THREE.BufferAttribute | undefined;
+            const idxForUv = geo.getIndex();
+            if (posForUv && uvForDensity && !isTrim) {
+              const ratios: number[] = [];
+              const triCount = idxForUv ? Math.floor(idxForUv.count / 3) : Math.floor(posForUv.count / 3);
+              const step = Math.max(1, Math.floor(triCount / 180));
+              for (let t = 0; t < triCount; t += step) {
+                const i0 = idxForUv ? idxForUv.getX(t * 3) : t * 3;
+                const i1 = idxForUv ? idxForUv.getX(t * 3 + 1) : t * 3 + 1;
+                const dp = Math.hypot(
+                  posForUv.getX(i1) - posForUv.getX(i0),
+                  posForUv.getY(i1) - posForUv.getY(i0),
+                  posForUv.getZ(i1) - posForUv.getZ(i0)
+                );
+                const duv = Math.hypot(
+                  uvForDensity.getX(i1) - uvForDensity.getX(i0),
+                  uvForDensity.getY(i1) - uvForDensity.getY(i0)
+                );
+                if (dp > 1e-5 && duv > 1e-5) ratios.push(duv / dp);
+              }
+              if (ratios.length > 0) {
+                ratios.sort((a, b) => a - b);
+                meshUvDensity = THREE.MathUtils.clamp(ratios[Math.floor(ratios.length / 2)], 0.12, 4.0);
+              }
+            }
+
             const cleanMesh = new THREE.Mesh(geo, mat);
-            cleanMesh.castShadow = true;
+            cleanMesh.userData.isTrim = isTrim;
+            cleanMesh.userData.uvDensity = meshUvDensity;
+            cleanMesh.castShadow = false;
             cleanMesh.receiveShadow = true;
 
             // Preserve any baked normal/AO maps shipped inside the GLB (e.g., tshirt.glb folds & weave)
@@ -585,6 +787,44 @@ export const StudioViewport = forwardRef<
 
         ctx.knitGroup.visible = false;
         ctx.garmentMeshes = bakedMeshes;
+        const bodyDensities = bakedMeshes
+          .filter((m) => !m.userData.isTrim && typeof m.userData.uvDensity === "number")
+          .map((m) => m.userData.uvDensity as number)
+          .sort((a, b) => a - b);
+        ctx.garmentUvDensity =
+          bodyDensities.length > 0 ? bodyDensities[Math.floor(bodyDensities.length / 2)] : 0.32;
+
+        // Auto-detect inner back-neck collar position across ALL garment models (T-Shirt, Hoodie, Henley, custom GLBs)
+        const isHoodie = activeGarment.modelUrl.toLowerCase().includes("hoodie");
+        let neckY = isHoodie ? 0.63 : 0.85;
+        let neckZ = isHoodie ? -0.17 : -0.2;
+
+        if (!isHoodie) {
+          let sumY = 0;
+          let maxZ = -Infinity;
+          let count = 0;
+          for (const m of bakedMeshes) {
+            if (m.userData.isTrim) continue;
+            const posAttr = m.geometry.getAttribute("position") as THREE.BufferAttribute;
+            for (let i = 0; i < posAttr.count; i++) {
+              const vx = posAttr.getX(i);
+              const vy = posAttr.getY(i);
+              const vz = posAttr.getZ(i);
+              if (Math.abs(vx) < 0.12 && vy > 0.72 && vy < 1.02 && vz < -0.05) {
+                sumY += vy;
+                if (vz > maxZ) maxZ = vz;
+                count++;
+              }
+            }
+          }
+          if (count > 0) {
+            neckY = Math.min(0.92, (sumY / count) - 0.06);
+            neckZ = Math.min(-0.1, maxZ + 0.05);
+          }
+        }
+        ctx.neckAnchorPos.set(0, neckY, neckZ);
+        ctx.neckLabelMesh.position.set(0, neckY, neckZ);
+
         setModelLoading(false);
         syncMaterials();
         syncDecals();
@@ -604,58 +844,82 @@ export const StudioViewport = forwardRef<
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeGarment?.id, activeGarment?.modelUrl]);
 
-  // 3. Sync Garment Color & Fabric Material (preserving baked GLB folds + adding tangent-space weave normalMap)
+  // 3. Sync Garment Color & Realistic Physical Textile Material
   const syncMaterials = () => {
     const ctx = threeRef.current;
     if (!ctx || ctx.garmentMeshes.length === 0) return;
 
-    const { normalMap, roughnessMap, colorVariationMap } = createFabricMaps(
-      fabricType,
-      materialConfig.washIntensity
-    );
+    const maps = createFabricMaps(fabricType, materialConfig.washIntensity);
+    const { flatNormal, whiteTex } = getFallbackStudioTextures();
+    const uvDensity = ctx.garmentUvDensity || 0.32;
+    const repeatVal = THREE.MathUtils.clamp(maps.tileUnitsPerWorld / uvDensity, 4, 85);
+
+    maps.normalMap.repeat.set(repeatVal, repeatVal);
+    maps.roughnessMap.repeat.set(repeatVal, repeatVal);
+    maps.albedoMap.repeat.set(repeatVal, repeatVal);
 
     const isHoodie = activeGarment?.modelUrl?.includes("hoodie");
-    const normStrength = THREE.MathUtils.clamp((materialConfig.bumpScale || 0.02) * 38, 0.25, 2.2);
+    const wrinkleMult =
+      materialConfig.wrinkles === "strong"
+        ? 1.5
+        : materialConfig.wrinkles === "none"
+          ? 0.38
+          : 1.0;
+
+    // Weave relief depth scales cleanly with both material preset bumpScale and user slider
+    const weaveStrength = THREE.MathUtils.clamp((materialConfig.bumpScale || 0.025) * 44, 0.35, 3.2);
+    const foldStrength = THREE.MathUtils.clamp(1.15 * wrinkleMult, 0.25, 2.2);
 
     ctx.garmentMeshes.forEach((mesh) => {
+      if (mesh.userData.isTrim) return;
       const mat = mesh.material as THREE.MeshPhysicalMaterial;
       const baseCol = new THREE.Color(garmentColor);
       mat.color.copy(baseCol);
       mat.roughness = THREE.MathUtils.clamp(materialConfig.roughness, 0.45, 1.0);
 
-      // Plush micro-fiber sheen catches rim light realistically on hoodies & heavyweight cotton
-      mat.sheen = THREE.MathUtils.clamp(
-        isHoodie ? Math.max(0.48, materialConfig.sheen + 0.3) : Math.max(0.28, materialConfig.sheen + 0.12),
-        0.15,
-        0.9
+      // Authentic textile sheen per fabric type (e.g. bright velvety halo on Fleece, directional sheen on Twill)
+      const targetSheen = Math.max(
+        maps.sheenAmount,
+        materialConfig.sheen + (isHoodie ? 0.14 : 0.04)
       );
-      mat.sheenRoughness = fabricType === "fleece" || fabricType === "french-terry" ? 0.78 : 0.68;
-      mat.sheenColor.copy(baseCol).lerp(new THREE.Color("#ffffff"), 0.42);
+      mat.sheen = THREE.MathUtils.clamp(targetSheen, 0.1, 0.95);
+      mat.sheenRoughness = maps.sheenRoughness;
+      mat.sheenColor
+        .copy(baseCol)
+        .lerp(new THREE.Color("#ffffff"), fabricType === "fleece" ? 0.56 : 0.42);
 
-      // Preserve baked GLB normalMap/aoMap if present (tshirt.glb), otherwise apply procedural fabric normalMap (hoodie.glb)
       const bakedNormal = mesh.userData.bakedNormalMap as THREE.Texture | undefined;
       const bakedAo = mesh.userData.bakedAoMap as THREE.Texture | undefined;
 
       if (bakedNormal) {
+        // Keep baked cloth folds in normalMap AND overlay high-res tiled weave via UDN shader hook
         mat.normalMap = bakedNormal;
         const bScale = (mesh.userData.bakedNormalScale as THREE.Vector2) || new THREE.Vector2(1.4, 1.4);
-        mat.normalScale.set(bScale.x * (normStrength * 0.75), bScale.y * (normStrength * 0.75));
+        mat.normalScale.set(bScale.x * foldStrength, bScale.y * foldStrength);
       } else {
-        if (mat.normalMap && mat.normalMap !== normalMap) mat.normalMap.dispose();
-        mat.normalMap = normalMap;
-        mat.normalScale.set(normStrength, normStrength);
+        // Use high-res tiled physical weave normalMap directly
+        mat.normalMap = maps.normalMap;
+        const nonBakedScale = weaveStrength * (0.78 + wrinkleMult * 0.22);
+        mat.normalScale.set(nonBakedScale, nonBakedScale);
       }
 
       if (bakedAo) {
         mat.aoMap = bakedAo;
-        mat.aoMapIntensity = 0.85;
+        mat.aoMapIntensity = materialConfig.wrinkles === "strong" ? 1.0 : materialConfig.wrinkles === "none" ? 0.45 : 0.85;
       }
 
-      if (mat.roughnessMap) mat.roughnessMap.dispose();
-      if (mat.map) mat.map.dispose();
+      mat.roughnessMap = maps.roughnessMap;
+      mat.map = maps.albedoMap;
 
-      mat.roughnessMap = roughnessMap;
-      mat.map = colorVariationMap;
+      if (mat.userData.fabricUniforms) {
+        mat.userData.fabricUniforms.uDetailNormalMap.value = bakedNormal ? maps.normalMap : flatNormal;
+        mat.userData.fabricUniforms.uDetailRepeat.value = repeatVal;
+        mat.userData.fabricUniforms.uDetailNormalScale.value = weaveStrength * 0.92;
+        mat.userData.fabricUniforms.uUseWashMap.value = maps.washMap ? 1.0 : 0.0;
+        mat.userData.fabricUniforms.uWashMap.value = maps.washMap || whiteTex;
+        mat.userData.fabricUniforms.uWashUvScale.value = 1.35 / repeatVal;
+      }
+
       mat.needsUpdate = true;
     });
   };
@@ -665,183 +929,243 @@ export const StudioViewport = forwardRef<
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [garmentColor, fabricType, materialConfig, activeGarment?.id]);
 
-  // 4. Sync Artwork Layers via Real 3D DecalGeometry
+  // 4b. Sync 3D Woven Neck Tag / Label Texture & Visibility
+  useEffect(() => {
+    const ctx = threeRef.current;
+    if (!ctx) return;
+    const cfg = materialConfig.neckLabel || DEFAULT_NECK_LABEL;
+    ctx.neckLabelMesh.visible = cfg.enabled !== false;
+    if (!ctx.neckLabelMesh.visible) return;
+
+    let cancelled = false;
+    buildNeckLabelTexture(cfg).then((tex) => {
+      if (cancelled || !threeRef.current) {
+        tex.dispose();
+        return;
+      }
+      const mat = threeRef.current.neckLabelMesh.material as THREE.MeshStandardMaterial;
+      if (mat.map) mat.map.dispose();
+      mat.map = tex;
+      mat.needsUpdate = true;
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [materialConfig.neckLabel, activeGarment?.id]);
+
+  // 4. Atomic, Queued 3D Decal Sync (zero flicker during fast drag/resize)
+  const decalSyncRef = useRef<{ running: boolean; queued: boolean }>({
+    running: false,
+    queued: false,
+  });
+
   const syncDecals = async () => {
     const ctx = threeRef.current;
     if (!ctx) return;
 
-    ctx.decalMeshes.forEach((d) => {
-      ctx.decalGroup.remove(d);
-      d.geometry.dispose();
-      const mat = d.material as THREE.MeshStandardMaterial;
-      mat.map?.dispose();
-      mat.dispose();
-    });
-    ctx.decalMeshes = [];
+    if (decalSyncRef.current.running) {
+      decalSyncRef.current.queued = true;
+      return;
+    }
 
-    if (ctx.garmentMeshes.length === 0) return;
-    const zones: PrintZoneConfig[] = activeGarment?.printZones?.zones || [];
-    const sorted = [...layers]
-      .filter((l) => l.visible)
-      .sort((a, b) => a.zIndex - b.zIndex);
-
-    const raycaster = new THREE.Raycaster();
-
-    for (const layer of sorted) {
-      try {
-        const { texture, aspect } = await buildLayerTexture(layer);
-        const zoneCfg = zones.find((z) => z.id === layer.zone) || zones[0];
-        if (!zoneCfg) continue;
-
-        const maxX = zoneCfg.maxOffsetX || 0.25;
-        const maxY = zoneCfg.maxOffsetY || 0.28;
-        const origin = new THREE.Vector3(...zoneCfg.rayOrigin);
-        const dir = new THREE.Vector3(...zoneCfg.rayDir).normalize();
-
-        if (zoneCfg.id === "back" || zoneCfg.id === "upper_back") {
-          origin.x -= layer.x * maxX;
-          origin.y += layer.y * maxY;
-        } else if (zoneCfg.id === "left_sleeve" || zoneCfg.id === "right_sleeve") {
-          origin.z += layer.x * maxX;
-          origin.y += layer.y * maxY;
-        } else {
-          origin.x += layer.x * maxX;
-          origin.y += layer.y * maxY;
-        }
-
-        ctx.garmentRoot.updateMatrixWorld(true);
-        const worldOrigin = origin.clone().applyMatrix4(ctx.garmentRoot.matrixWorld);
-        const worldDir = dir.clone().transformDirection(ctx.garmentRoot.matrixWorld).normalize();
-
-        raycaster.set(worldOrigin, worldDir);
-        let hits = raycaster.intersectObjects(ctx.garmentMeshes, false);
-
-        if (hits.length === 0) {
-          const fallbackOrigin = new THREE.Vector3(...zoneCfg.rayOrigin).applyMatrix4(
-            ctx.garmentRoot.matrixWorld
-          );
-          raycaster.set(fallbackOrigin, worldDir);
-          hits = raycaster.intersectObjects(ctx.garmentMeshes, false);
-        }
-
-        if (hits.length === 0) {
-          texture.dispose();
-          continue;
-        }
-
-        const hit = hits[0];
-        const localPoint = ctx.garmentRoot.worldToLocal(hit.point.clone());
-
-        // Use the clean zone outward vector (-dir) instead of a single wrinkle triangle normal
-        // so chest/fold wrinkles don't tilt the decal box into the garment interior.
-        const outwardDir = dir.clone().negate().normalize();
-
-        const dummy = new THREE.Object3D();
-        dummy.position.copy(localPoint);
-        dummy.lookAt(localPoint.clone().add(outwardDir));
-        dummy.rotateZ((-layer.rotation * Math.PI) / 180);
-
-        const baseSize = Math.max(0.08, layer.scale) * 1.45;
-        const sizeVec = new THREE.Vector3(
-          baseSize * (aspect >= 1 ? 1 : aspect),
-          baseSize * (aspect >= 1 ? 1 / aspect : 1),
-          0.32
-        );
-
-        const decalMat = new THREE.MeshStandardMaterial({
-          map: texture,
-          transparent: true,
-          alphaTest: 0.02,
-          depthTest: true,
-          depthWrite: false,
-          side: THREE.FrontSide,
-          polygonOffset: true,
-          polygonOffsetFactor: -12 - layer.zIndex * 2,
-          polygonOffsetUnits: -12,
-          roughness: 0.72,
-          metalness: 0.0,
-          clippingPlanes: [ctx.clipPlane],
+    decalSyncRef.current.running = true;
+    try {
+      const printableMeshes = ctx.garmentMeshes.filter((m) => !m.userData.isTrim);
+      if (printableMeshes.length === 0) {
+        ctx.decalMeshes.forEach((d) => {
+          ctx.decalGroup.remove(d);
+          d.geometry.dispose();
+          const mat = d.material as THREE.MeshStandardMaterial;
+          mat.map?.dispose();
+          mat.dispose();
         });
+        ctx.decalMeshes = [];
+        return;
+      }
 
-        // Project onto ALL garment mesh chunks (hoodie.glb splits chest/back across 4 mesh chunks!)
-        const lift = 0.0032 + layer.zIndex * 0.0006;
-        let attachedAny = false;
+      const st = latestStoreRef.current;
+      const zones: PrintZoneConfig[] = st.activeGarment?.printZones?.zones || [];
+      const sorted = [...st.layers]
+        .filter((l) => l.visible)
+        .sort((a, b) => a.zIndex - b.zIndex);
 
-        for (const targetMesh of ctx.garmentMeshes) {
-          const decalGeo = new DecalGeometry(targetMesh, localPoint, dummy.rotation, sizeVec);
-          const posAttr = decalGeo.getAttribute("position") as THREE.BufferAttribute | undefined;
-          const normAttr = decalGeo.getAttribute("normal") as THREE.BufferAttribute | undefined;
+      const raycaster = new THREE.Raycaster();
+      const nextDecalMeshes: THREE.Mesh[] = [];
 
-          if (!posAttr || posAttr.count === 0) {
-            decalGeo.dispose();
+      for (const layer of sorted) {
+        try {
+          const { texture, aspect } = await buildLayerTexture(layer);
+          const zoneCfg = zones.find((z) => z.id === layer.zone) || zones[0];
+          if (!zoneCfg) {
+            texture.dispose();
             continue;
           }
 
-          // Lift vertices slightly outward along surface normals & cull back/inner-lining faces
-          if (normAttr) {
-            const pArr = posAttr.array as Float32Array;
-            const nArr = normAttr.array as Float32Array;
-            const keptPositions: number[] = [];
-            const keptNormals: number[] = [];
-            const uvAttr = decalGeo.getAttribute("uv") as THREE.BufferAttribute | undefined;
-            const uArr = uvAttr?.array as Float32Array | undefined;
-            const keptUvs: number[] = [];
+          const maxX = zoneCfg.maxOffsetX || 0.25;
+          const maxY = zoneCfg.maxOffsetY || 0.28;
+          const origin = new THREE.Vector3(...zoneCfg.rayOrigin);
+          const dir = new THREE.Vector3(...zoneCfg.rayDir).normalize();
+          const outwardDir = dir.clone().negate().normalize();
 
-            for (let i = 0; i < posAttr.count; i += 3) {
-              const i3 = i * 3;
-              // Average triangle normal dot outwardDir to skip inner lining / back-wall triangles
-              const nx = (nArr[i3] + nArr[i3 + 3] + nArr[i3 + 6]) / 3;
-              const ny = (nArr[i3 + 1] + nArr[i3 + 4] + nArr[i3 + 7]) / 3;
-              const nz = (nArr[i3 + 2] + nArr[i3 + 5] + nArr[i3 + 8]) / 3;
-              const dot = nx * outwardDir.x + ny * outwardDir.y + nz * outwardDir.z;
-              if (dot < 0.08) continue;
+          // Compute exact local tangent rightAxis & upAxis perpendicular to outwardDir
+          // so moving X/Y on angled sleeves slides accurately along the sleeve surface!
+          const worldUp = new THREE.Vector3(0, 1, 0);
+          const rightAxis = new THREE.Vector3().crossVectors(worldUp, outwardDir);
+          if (rightAxis.lengthSq() < 0.001) {
+            rightAxis.set(1, 0, 0);
+          } else {
+            rightAxis.normalize();
+          }
+          const upAxis = new THREE.Vector3().crossVectors(outwardDir, rightAxis).normalize();
 
-              for (let v = 0; v < 3; v++) {
-                const vi3 = (i + v) * 3;
-                const vx = nArr[vi3];
-                const vy = nArr[vi3 + 1];
-                const vz = nArr[vi3 + 2];
-                keptPositions.push(
-                  pArr[vi3] + vx * lift,
-                  pArr[vi3 + 1] + vy * lift,
-                  pArr[vi3 + 2] + vz * lift
-                );
-                keptNormals.push(vx, vy, vz);
-                if (uArr) {
-                  const vi2 = (i + v) * 2;
-                  keptUvs.push(uArr[vi2], uArr[vi2 + 1]);
-                }
-              }
-            }
+          origin.addScaledVector(rightAxis, layer.x * maxX);
+          origin.addScaledVector(upAxis, layer.y * maxY);
 
-            if (keptPositions.length === 0) {
+          ctx.garmentRoot.updateMatrixWorld(true);
+          const worldOrigin = origin.clone().applyMatrix4(ctx.garmentRoot.matrixWorld);
+          const worldDir = dir.clone().transformDirection(ctx.garmentRoot.matrixWorld).normalize();
+
+          raycaster.set(worldOrigin, worldDir);
+          let hits = raycaster.intersectObjects(printableMeshes, false);
+
+          if (hits.length === 0) {
+            const fallbackOrigin = new THREE.Vector3(...zoneCfg.rayOrigin).applyMatrix4(
+              ctx.garmentRoot.matrixWorld
+            );
+            raycaster.set(fallbackOrigin, worldDir);
+            hits = raycaster.intersectObjects(printableMeshes, false);
+          }
+
+          if (hits.length === 0) {
+            texture.dispose();
+            continue;
+          }
+
+          const hit = hits[0];
+          const localPoint = ctx.garmentRoot.worldToLocal(hit.point.clone());
+
+          const dummy = new THREE.Object3D();
+          dummy.position.copy(localPoint);
+          dummy.lookAt(localPoint.clone().add(outwardDir));
+          dummy.rotateZ((-layer.rotation * Math.PI) / 180);
+
+          const baseSize = Math.max(0.08, layer.scale) * 1.45;
+          const sizeVec = new THREE.Vector3(
+            baseSize * (aspect >= 1 ? 1 : aspect),
+            baseSize * (aspect >= 1 ? 1 / aspect : 1),
+            0.32
+          );
+
+          const finish = layer.finish || "none";
+          const decalMat = new THREE.MeshStandardMaterial({
+            map: texture,
+            transparent: true,
+            alphaTest: 0.02,
+            depthTest: true,
+            depthWrite: false,
+            side: THREE.FrontSide,
+            polygonOffset: true,
+            polygonOffsetFactor: -12 - layer.zIndex * 2,
+            polygonOffsetUnits: -12,
+            roughness: finish === "embroidery" ? 0.42 : finish === "puff" ? 0.58 : 0.72,
+            metalness: finish === "embroidery" ? 0.08 : 0.0,
+            clippingPlanes: [ctx.clipPlane],
+          });
+
+          const lift = (finish === "puff" ? 0.0052 : 0.0032) + layer.zIndex * 0.0006;
+          let attachedAny = false;
+
+          for (const targetMesh of printableMeshes) {
+            const decalGeo = new DecalGeometry(targetMesh, localPoint, dummy.rotation, sizeVec);
+            const posAttr = decalGeo.getAttribute("position") as THREE.BufferAttribute | undefined;
+            const normAttr = decalGeo.getAttribute("normal") as THREE.BufferAttribute | undefined;
+
+            if (!posAttr || posAttr.count === 0) {
               decalGeo.dispose();
               continue;
             }
 
-            decalGeo.setAttribute("position", new THREE.Float32BufferAttribute(keptPositions, 3));
-            decalGeo.setAttribute("normal", new THREE.Float32BufferAttribute(keptNormals, 3));
-            if (keptUvs.length > 0) {
-              decalGeo.setAttribute("uv", new THREE.Float32BufferAttribute(keptUvs, 2));
+            if (normAttr) {
+              const pArr = posAttr.array as Float32Array;
+              const nArr = normAttr.array as Float32Array;
+              const keptPositions: number[] = [];
+              const keptNormals: number[] = [];
+              const uvAttr = decalGeo.getAttribute("uv") as THREE.BufferAttribute | undefined;
+              const uArr = uvAttr?.array as Float32Array | undefined;
+              const keptUvs: number[] = [];
+
+              for (let i = 0; i < posAttr.count; i += 3) {
+                const i3 = i * 3;
+                const nx = (nArr[i3] + nArr[i3 + 3] + nArr[i3 + 6]) / 3;
+                const ny = (nArr[i3 + 1] + nArr[i3 + 4] + nArr[i3 + 7]) / 3;
+                const nz = (nArr[i3 + 2] + nArr[i3 + 5] + nArr[i3 + 8]) / 3;
+                const dot = nx * outwardDir.x + ny * outwardDir.y + nz * outwardDir.z;
+                if (dot < 0.08) continue;
+
+                for (let v = 0; v < 3; v++) {
+                  const vi3 = (i + v) * 3;
+                  const vx = nArr[vi3];
+                  const vy = nArr[vi3 + 1];
+                  const vz = nArr[vi3 + 2];
+                  keptPositions.push(
+                    pArr[vi3] + vx * lift,
+                    pArr[vi3 + 1] + vy * lift,
+                    pArr[vi3 + 2] + vz * lift
+                  );
+                  keptNormals.push(vx, vy, vz);
+                  if (uArr) {
+                    const vi2 = (i + v) * 2;
+                    keptUvs.push(uArr[vi2], uArr[vi2 + 1]);
+                  }
+                }
+              }
+
+              if (keptPositions.length === 0) {
+                decalGeo.dispose();
+                continue;
+              }
+
+              decalGeo.setAttribute("position", new THREE.Float32BufferAttribute(keptPositions, 3));
+              decalGeo.setAttribute("normal", new THREE.Float32BufferAttribute(keptNormals, 3));
+              if (keptUvs.length > 0) {
+                decalGeo.setAttribute("uv", new THREE.Float32BufferAttribute(keptUvs, 2));
+              }
             }
+
+            const finalPos = decalGeo.getAttribute("position") as THREE.BufferAttribute;
+            const decalMesh = new THREE.Mesh(decalGeo, decalMat);
+            decalMesh.userData.restPositions = new Float32Array(finalPos.array as Float32Array);
+            decalMesh.renderOrder = 2 + layer.zIndex;
+
+            nextDecalMeshes.push(decalMesh);
+            attachedAny = true;
           }
 
-          const finalPos = decalGeo.getAttribute("position") as THREE.BufferAttribute;
-          const decalMesh = new THREE.Mesh(decalGeo, decalMat);
-          decalMesh.userData.restPositions = new Float32Array(finalPos.array as Float32Array);
-          decalMesh.renderOrder = 2 + layer.zIndex;
-
-          ctx.decalGroup.add(decalMesh);
-          ctx.decalMeshes.push(decalMesh);
-          attachedAny = true;
+          if (!attachedAny) {
+            texture.dispose();
+            decalMat.dispose();
+          }
+        } catch (err) {
+          console.error("Failed to build decal for layer:", layer.name, err);
         }
+      }
 
-        if (!attachedAny) {
-          texture.dispose();
-          decalMat.dispose();
-        }
-      } catch (err) {
-        console.error("Failed to build decal for layer:", layer.name, err);
+      // Atomic swap in a single tick so old decals never flicker out before new ones are ready
+      ctx.decalMeshes.forEach((d) => {
+        ctx.decalGroup.remove(d);
+        d.geometry.dispose();
+        const mat = d.material as THREE.MeshStandardMaterial;
+        mat.map?.dispose();
+        mat.dispose();
+      });
+      nextDecalMeshes.forEach((d) => ctx.decalGroup.add(d));
+      ctx.decalMeshes = nextDecalMeshes;
+    } finally {
+      decalSyncRef.current.running = false;
+      if (decalSyncRef.current.queued) {
+        decalSyncRef.current.queued = false;
+        requestAnimationFrame(() => syncDecals());
       }
     }
   };
@@ -851,35 +1175,78 @@ export const StudioViewport = forwardRef<
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layers, activeGarment?.id]);
 
-  // 5. Sync Realistic Cyclorama Backdrop & Lighting Presets
+  // 5. Sync Realistic Cyclorama Backdrop, Image Backdrops & Lighting Presets
   useEffect(() => {
     const ctx = threeRef.current;
     if (!ctx) return;
 
-    const { map, normalMap, roughness, skyColor } = createStudioBackdropMaps(
-      backgroundConfig.preset,
-      backgroundConfig.customColor
-    );
+    let cancelled = false;
 
-    ctx.scene.background = new THREE.Color(skyColor);
-    ctx.scene.fog = new THREE.FogExp2(skyColor, 0.04);
+    if (backgroundConfig.preset === "image" && backgroundConfig.customImageUrl) {
+      ctx.cycMesh.visible = false;
+      ctx.shadowPlaneMesh.visible = false;
+      ctx.scene.fog = null;
+      ctx.contactShadowMesh.visible = false;
 
-    const cycMat = ctx.cycMesh.material as THREE.MeshStandardMaterial;
-    if (cycMat.map) cycMat.map.dispose();
-    if (cycMat.normalMap) cycMat.normalMap.dispose();
-    cycMat.map = map;
-    cycMat.normalMap = normalMap;
-    cycMat.normalScale.set(0.65, 0.65);
-    cycMat.roughness = roughness;
-    cycMat.needsUpdate = true;
+      const loader = new THREE.TextureLoader();
+      loader.load(backgroundConfig.customImageUrl, (tex) => {
+        if (cancelled || !threeRef.current) {
+          tex.dispose();
+          return;
+        }
+        tex.colorSpace = THREE.SRGBColorSpace;
+        const container = containerRef.current;
+        const vw = container?.clientWidth || 900;
+        const vh = container?.clientHeight || 650;
+        const img = tex.image as { width?: number; height?: number } | undefined;
+        if (img?.width && img?.height) {
+          const imgAspect = img.width / img.height;
+          const viewAspect = vw / vh;
+          if (viewAspect > imgAspect) {
+            tex.repeat.set(1, imgAspect / viewAspect);
+            tex.offset.set(0, (1 - imgAspect / viewAspect) / 2);
+          } else {
+            tex.repeat.set(viewAspect / imgAspect, 1);
+            tex.offset.set((1 - viewAspect / imgAspect) / 2, 0);
+          }
+        }
+        if (threeRef.current.bgImageTex) threeRef.current.bgImageTex.dispose();
+        threeRef.current.bgImageTex = tex;
+        threeRef.current.scene.background = tex;
+      });
+    } else {
+      ctx.cycMesh.visible = true;
+      ctx.shadowPlaneMesh.visible = false;
+      if (ctx.bgImageTex) {
+        ctx.bgImageTex.dispose();
+        ctx.bgImageTex = null;
+      }
 
-    const isLightStage =
-      backgroundConfig.preset === "studio-white" ||
-      backgroundConfig.preset === "studio-beige" ||
-      backgroundConfig.preset === "minimal";
+      const { map, normalMap, roughness, skyColor } = createStudioBackdropMaps(
+        backgroundConfig.preset,
+        backgroundConfig.customColor
+      );
 
-    (ctx.contactShadowMesh.material as THREE.MeshBasicMaterial).opacity = isLightStage ? 0.58 : 0.78;
-    ctx.backdropLight.intensity = isLightStage ? 22 : 34;
+      ctx.scene.background = new THREE.Color(skyColor);
+      ctx.scene.fog = new THREE.FogExp2(skyColor, 0.04);
+
+      const cycMat = ctx.cycMesh.material as THREE.MeshStandardMaterial;
+      if (cycMat.map) cycMat.map.dispose();
+      if (cycMat.normalMap) cycMat.normalMap.dispose();
+      cycMat.map = map;
+      cycMat.normalMap = normalMap;
+      cycMat.normalScale.set(0.65, 0.65);
+      cycMat.roughness = roughness;
+      cycMat.needsUpdate = true;
+
+      const isLightStage =
+        backgroundConfig.preset === "studio-white" ||
+        backgroundConfig.preset === "studio-beige" ||
+        backgroundConfig.preset === "minimal";
+
+      ctx.contactShadowMesh.visible = false;
+      ctx.backdropLight.intensity = isLightStage ? 22 : 34;
+    }
 
     const { preset, intensity, ambientIntensity, exposure, shadowSoftness } = lightingConfig;
     ctx.renderer.toneMappingExposure = exposure;
@@ -926,6 +1293,10 @@ export const StudioViewport = forwardRef<
       ctx.fillLight.intensity = 0.18 * intensity;
       ctx.rimLight.intensity = 2.4 * intensity;
     }
+
+    return () => {
+      cancelled = true;
+    };
   }, [lightingConfig, backgroundConfig]);
 
   // 6. Sync Camera Presets & AutoRotate

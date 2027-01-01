@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 110" fill="#111111">
+
+  <!-- Piece 1: Straight vertical left pillar with balanced parallel gap above chevron -->
+  <polygon points="40,26 80,6 80,68 40,90" />
+  <!-- Piece 2: Upper-right diagonal blade with horizontal top & bottom edges -->
+  <polygon points="85,47 143,6 187,6 124,47" />
+  <!-- Piece 3: Symmetrical lower chevron with balanced gap below Piece 1 & Piece 2 -->
+  <polygon points="40,98.5 124,51 206,98.5 164,98.5 124,72.5 84,98.5" />
+
+</svg>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Plus, Search, Edit, Trash2, Loader2, Palette } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,6 +23,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useQueryClient } from "@tanstack/react-query";
+import { invalidateMetaCaches, useAdminColorsQuery } from "@/hooks/use-queries";
 import { adminApi } from "@/lib/api";
 import { showToast } from "@/lib/toast";
 
@@ -41,8 +43,10 @@ interface ColorItem {
 }
 
 export default function MasterColorsPage() {
-  const [colors, setColors] = useState<ColorItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
+  const colorsQuery = useAdminColorsQuery();
+  const colors: ColorItem[] = Array.isArray(colorsQuery.data) ? colorsQuery.data : [];
+  const loading = colorsQuery.isLoading;
   const [submitting, setSubmitting] = useState(false);
   const [showDialog, setShowDialog] = useState(false);
   const [editingColor, setEditingColor] = useState<ColorItem | null>(null);
@@ -50,21 +54,10 @@ export default function MasterColorsPage() {
   const [hexCode, setHexCode] = useState("#000000");
   const [search, setSearch] = useState("");
 
-  const fetchColors = async () => {
-    try {
-      setLoading(true);
-      const data = await adminApi.getColors();
-      setColors(Array.isArray(data) ? data : []);
-    } catch (err) {
-      showToast.error("Failed to load colors", err);
-    } finally {
-      setLoading(false);
-    }
+  const fetchColors = () => {
+    invalidateMetaCaches(queryClient);
+    void colorsQuery.refetch();
   };
-
-  useEffect(() => {
-    fetchColors();
-  }, []);
 
   const resetForm = () => {
     setEditingColor(null);

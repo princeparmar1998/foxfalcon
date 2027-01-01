@@ -1,4 +1,5 @@
 import { getCachedProducts } from "@/lib/queries";
+import { getEffectiveProductStocks } from "@/lib/stock";
 import { ShopListing } from "@/components/ShopListing";
 import { Metadata } from "next";
 
@@ -64,10 +65,10 @@ export default async function ShopPage() {
 
   // Serialize Prisma types (Decimals & Dates) to POJO (Plain Old JavaScript Objects)
   const products = dbProducts.map((product) => {
-    const stocks = product.stocks || [];
+    const stocks = getEffectiveProductStocks(product);
     const inventory = stocks.reduce((sum, s) => sum + (s.quantity || 0), 0);
-    const sizes = Array.from(new Set(stocks.map((s) => s.size?.name).filter((v): v is string => Boolean(v))));
-    const colors = Array.from(new Set(stocks.map((s) => s.color?.name).filter((v): v is string => Boolean(v))));
+    const sizes = Array.from(new Set(stocks.map((s) => s.size).filter((v): v is string => Boolean(v))));
+    const colors = Array.from(new Set(stocks.map((s) => s.color).filter((v): v is string => Boolean(v))));
 
     return {
       id: product.id,

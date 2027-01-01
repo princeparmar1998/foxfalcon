@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { pusherClient } from "@/lib/pusher";
+import { pusherClient } from "@/lib/pusher-client";
 
 export const useOrderTracking = (orderId: string) => {
   const [status, setStatus] = useState<string | null>(null);

@@ -13,6 +13,25 @@ const nextConfig = {
   async headers() {
     return [
       {
+        // Strong immutable browser cache for 3D models, Draco decoders & hero videos
+        source: "/models/:path*",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
+        ],
+      },
+      {
+        source: "/draco/:path*",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
+        ],
+      },
+      {
+        source: "/videos/:path*",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
+        ],
+      },
+      {
         // Apply CORS to all API routes
         source: "/api/:path*",
         headers: [

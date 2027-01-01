@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { db } from "@/lib/db";
 import { getSessionOrJwt } from "@/lib/jwt-auth";
+import { getCachedProducts } from "@/lib/queries";
 
 export async function GET(req: Request) {
   try {
@@ -8,22 +10,14 @@ export async function GET(req: Request) {
     const categoryId = searchParams.get("categoryId");
     const isFeatured = searchParams.get("isFeatured");
 
-    const products = await db.product.findMany({
-      where: {
-        categoryId: categoryId || undefined,
-        isFeatured: isFeatured === "true" ? true : undefined,
-        deletedAt: null,
-        NOT: {
-          name: { startsWith: "[DELETED]" }
-        }
-      },
-      include: {
-        category: true,
-      },
-      orderBy: {
-        createdAt: "desc",
-      },
-    });
+    let products = await getCachedProducts();
+
+    if (categoryId) {
+      products = products.filter((p) => p.categoryId === categoryId);
+    }
+    if (isFeatured === "true") {
+      products = products.filter((p) => p.isFeatured);
+    }
 
     return NextResponse.json(products);
   } catch (error) {
@@ -58,6 +52,7 @@ export async function POST(req: Request) {
       },
     });
 
+    revalidateTag("products");
     return NextResponse.json(product);
   } catch (error) {
     console.error("[PRODUCTS_POST]", error);

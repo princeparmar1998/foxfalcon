@@ -15,6 +15,10 @@ export interface CartItem {
 
 interface CartStore {
   items: CartItem[];
+  isOpen: boolean;
+  openCart: () => void;
+  closeCart: () => void;
+  toggleCart: () => void;
   addItem: (data: Omit<CartItem, "id"> & { id?: string }) => void;
   removeItem: (id: string) => void;
   updateQuantity: (id: string, quantity: number) => void;
@@ -25,15 +29,21 @@ export const useCart = create<CartStore>()(
   persist(
     (set, get) => ({
       items: [],
+      isOpen: false,
+      openCart: () => set({ isOpen: true }),
+      closeCart: () => set({ isOpen: false }),
+      toggleCart: () => set({ isOpen: !get().isOpen }),
       addItem: (data) => {
         const currentItems = get().items;
-        // Generate a unique ID based on product ID, size, and color
-        const cartItemId = data.id || `${data.productId}-${data.size || "nosize"}-${data.color || "nocolor"}`;
-        
+        const cartItemId =
+          data.id || `${data.productId}-${data.size || "nosize"}-${data.color || "nocolor"}`;
+
         const existingItem = currentItems.find((item) => item.id === cartItemId);
 
         if (existingItem) {
-          return toast.info("Item already in cart");
+          toast.info("Item already in cart");
+          set({ isOpen: true });
+          return;
         }
 
         const newItem: CartItem = {
@@ -42,17 +52,17 @@ export const useCart = create<CartStore>()(
           productId: data.productId || data.id || cartItemId,
         } as CartItem;
 
-        set({ items: [...get().items, newItem] });
+        set({ items: [...get().items, newItem], isOpen: true });
         toast.success("Item added to cart");
       },
       removeItem: (id: string) => {
-        set({ items: [...get().items.filter((item) => item.id !== id)] });
+        set({ items: get().items.filter((item) => item.id !== id) });
         toast.success("Item removed from cart");
       },
       updateQuantity: (id: string, quantity: number) => {
         set({
           items: get().items.map((item) =>
-            item.id === id ? { ...item, quantity } : item
+            item.id === id ? { ...item, quantity: Math.max(1, quantity) } : item
           ),
         });
       },
@@ -61,7 +71,8 @@ export const useCart = create<CartStore>()(
     {
       name: "cart-storage",
       storage: createJSONStorage(() => localStorage),
+      // Only persist items — never reopen drawer automatically on page refresh
+      partialize: (state) => ({ items: state.items }),
     }
   )
 );
-

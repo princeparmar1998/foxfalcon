@@ -26,6 +26,8 @@ export const authApi = {
 export const userApi = {
   getOrders: (all?: boolean) => api.get("/api/user/orders", { params: { ...(all && { all: true }) } }).then((res) => res.data),
   getOrderById: (id: string) => api.get(`/api/orders/${id}`).then((res) => res.data),
+  trackOrder: (orderIdOrAwb: string) =>
+    api.get("/api/track-order", { params: { orderId: orderIdOrAwb } }).then((res) => res.data),
   getAddresses: () => api.get("/api/user/addresses").then((res) => res.data),
   updateProfile: (data: any) => api.put("/api/user/profile", data).then((res) => res.data),
   createAddress: (data: any) => api.post("/api/user/addresses", data).then((res) => res.data),
@@ -58,6 +60,19 @@ export const adminApi = {
   getOrders: () => api.get("/api/admin/orders").then((res) => res.data),
   updateOrderStatus: (id: string, status: string) =>
     api.patch(`/api/admin/orders/${id}`, { status }).then((res) => res.data),
+  updateOrderShipment: (
+    id: string,
+    payload: {
+      status?: string;
+      courierName?: string;
+      trackingNumber?: string;
+      trackingUrl?: string;
+      currentLocation?: string;
+      estimatedDelivery?: string | null;
+      trackingNote?: string;
+      addCheckpoint?: boolean;
+    }
+  ) => api.patch(`/api/admin/orders/${id}`, payload).then((res) => res.data),
   getCustomers: () => api.get("/api/admin/customers").then((res) => res.data),
   getReviews: () => api.get("/api/admin/reviews").then((res) => res.data),
   deleteReview: (id: string) => api.delete(`/api/admin/reviews?id=${id}`).then((res) => res.data),
@@ -109,22 +124,12 @@ export const aiApi = {
   deleteFreelanceKnowledge: (id: string) => api.delete(`/api/admin/ai/freelance-os/knowledge?id=${id}`).then((res) => res.data),
 };
 
-export const virtualTryOnApi = {
-  generate: (data: {
-    humanImage?: string | null;
-    dressTitle: string;
-    dressDescription?: string;
-    dressImage?: string;
-    modelType: string;
-  }) => api.post("/api/virtual-tryon", data).then((res) => res.data),
-};
-
 export const studioApi = {
   getGarments: (params?: { search?: string; gender?: string; category?: string }) =>
     api.get("/api/admin/studio/garments", { params }).then((res) => res.data),
   createGarment: (data: any) =>
     api.post("/api/admin/studio/garments", data).then((res) => res.data),
-  uploadFile: (file: File | Blob, kind: "artwork" | "model" | "export", fileName?: string) => {
+  uploadFile: (file: File | Blob, kind: "artwork" | "model" | "export" | "background", fileName?: string) => {
     const formData = new FormData();
     if (fileName) {
       formData.append("file", file, fileName);
@@ -139,6 +144,8 @@ export const studioApi = {
       .then((res) => res.data);
   },
   getArtworks: () => api.get("/api/admin/studio/upload").then((res) => res.data),
+  getBackgrounds: () =>
+    api.get("/api/admin/studio/upload", { params: { kind: "background" } }).then((res) => res.data),
   getProjects: () => api.get("/api/admin/studio/projects").then((res) => res.data),
   getProjectById: (id: string) =>
     api.get(`/api/admin/studio/projects/${id}`).then((res) => res.data),

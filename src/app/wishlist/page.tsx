@@ -25,9 +25,9 @@ export default function WishlistPage() {
         <div className="w-20 h-20 bg-muted/30 border border-border rounded-full flex items-center justify-center mx-auto mb-6">
           <Heart className="w-10 h-10 text-muted-foreground" />
         </div>
-        <h1 className="text-4xl font-black tracking-tighter uppercase">YOUR WISHLIST IS EMPTY</h1>
+        <h1 className="text-4xl font-black tracking-tighter uppercase">NO FAVORITES YET</h1>
         <p className="text-muted-foreground text-sm max-w-md mx-auto uppercase tracking-wide leading-relaxed font-bold">
-          Save your favorite items here to keep an eye on them. Explore our shop and start adding items you love.
+          Tap the heart icon on any piece you love to save it to your favorites. Explore our shop to get started.
         </p>
         <Button asChild size="lg" className="bg-primary hover:bg-primary/90 font-bold px-10 h-14 mt-4 rounded-xl active-scale">
           <Link href="/shop">Start Exploring</Link>
@@ -38,7 +38,7 @@ export default function WishlistPage() {
 
   return (
     <div className="container px-6 mx-auto pt-32 pb-20 bg-background text-foreground">
-      <h1 className="text-5xl font-black tracking-tighter mb-12 uppercase">MY WISHLIST</h1>
+      <h1 className="text-5xl font-black tracking-tighter mb-12 uppercase">MY FAVORITES</h1>
 
       <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
         <AnimatePresence mode="popLayout">
@@ -52,7 +52,7 @@ export default function WishlistPage() {
               transition={{ duration: 0.3 }}
             >
               <Card className="group relative overflow-hidden bg-card border border-border hover:border-primary/60 transition-all duration-300 p-3 pb-4 rounded-2xl flex flex-col gap-0 shadow-md hover:shadow-lg dark:shadow-black/40 ring-0">
-                <div className="relative aspect-[4/5] overflow-hidden bg-muted border border-border/40 rounded-xl">
+                <div className="relative aspect-[4/5] overflow-hidden bg-[#F0ECE3] dark:bg-[#171E29] border border-border/40 rounded-xl">
                   <Image 
                     src={item.image} 
                     alt={item.name}

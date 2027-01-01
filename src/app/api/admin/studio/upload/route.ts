@@ -42,8 +42,8 @@ export async function POST(req: Request) {
       );
     }
 
-    if (kind === "artwork" && !ALLOWED_ARTWORK_TYPES.has(file.type) && ![".png", ".jpg", ".jpeg", ".svg", ".webp"].includes(ext)) {
-      return NextResponse.json({ error: "Unsupported artwork format. Use PNG, JPG, SVG, or WebP." }, { status: 400 });
+    if ((kind === "artwork" || kind === "background") && !ALLOWED_ARTWORK_TYPES.has(file.type) && ![".png", ".jpg", ".jpeg", ".svg", ".webp"].includes(ext)) {
+      return NextResponse.json({ error: "Unsupported image format. Use PNG, JPG, SVG, or WebP." }, { status: 400 });
     }
 
     if (kind === "model" && !ALLOWED_MODEL_EXTS.has(ext)) {
@@ -54,7 +54,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Unsupported export format." }, { status: 400 });
     }
 
-    const folder = kind === "model" ? "models" : kind === "export" ? "exports" : "artwork";
+    const folder = kind === "model" ? "models" : kind === "export" ? "exports" : kind === "background" ? "backgrounds" : "artwork";
     const safeName = file.name.replace(/[^a-zA-Z0-9.-]/g, "_");
     const fileName = `${Date.now()}-${safeName}`;
     const buffer = Buffer.from(await file.arrayBuffer());
@@ -94,6 +94,27 @@ export async function GET(req: Request) {
     const session = await getSessionOrJwt(req);
     if (!session || session.user?.role !== "ADMIN") {
       return new NextResponse("Unauthorized", { status: 401 });
+    }
+
+    const { searchParams } = new URL(req.url);
+    const kind = searchParams.get("kind");
+
+    if (kind === "background") {
+      const bgDir = path.join(process.cwd(), "public", "uploads", "studio", "backgrounds");
+      try {
+        const files = await fs.readdir(bgDir);
+        const items = files
+          .filter((f) => /\.(png|jpe?g|webp)$/i.test(f))
+          .sort()
+          .reverse()
+          .map((f) => ({
+            name: f.replace(/^\d+-/, ""),
+            url: `/uploads/studio/backgrounds/${f}`,
+          }));
+        return NextResponse.json(items);
+      } catch {
+        return NextResponse.json([]);
+      }
     }
 
     const assets = await db.studioArtworkAsset.findMany({

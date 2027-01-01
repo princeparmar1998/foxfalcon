@@ -22,7 +22,7 @@ export interface PrintZoneConfig {
   cameraView: CameraViewPreset;
 }
 
-export type CameraViewPreset = "front" | "back" | "left" | "right" | "iso";
+export type CameraViewPreset = "front" | "back" | "left" | "right" | "iso" | "neck";
 
 export type FabricTypeId =
   | "cotton-jersey"
@@ -32,7 +32,8 @@ export type FabricTypeId =
   | "french-terry"
   | "fleece"
   | "twill"
-  | "ribbed";
+  | "ribbed"
+  | "waffle-knit";
 
 export interface FabricPreset {
   id: FabricTypeId;
@@ -60,16 +61,39 @@ export type BackgroundPresetId =
   | "studio-beige"
   | "concrete"
   | "minimal"
-  | "custom";
+  | "custom"
+  | "image";
 
 export type AnimationTypeId = "none" | "turn" | "wind" | "walk" | "knit" | "custom";
+
+export interface StudioNeckLabelConfig {
+  enabled: boolean;
+  bgColor: string;
+  textColor: string;
+  brandName: string;
+  sizeText: string;
+  careText: string;
+  logoUrl?: string | null;
+}
 
 export interface StudioMaterialConfig {
   roughness: number;
   bumpScale: number;
   sheen: number;
   washIntensity: number;
+  wrinkles?: "none" | "subtle" | "strong";
+  neckLabel?: StudioNeckLabelConfig;
 }
+
+export const DEFAULT_NECK_LABEL: StudioNeckLabelConfig = {
+  enabled: true,
+  bgColor: "#F4F3EF",
+  textColor: "#141418",
+  brandName: "KNIGHTOS",
+  sizeText: "L",
+  careText: "100% HEAVYWEIGHT COTTON",
+  logoUrl: null,
+};
 
 export interface StudioLightingConfig {
   preset: LightingPresetId;
@@ -82,7 +106,16 @@ export interface StudioLightingConfig {
 export interface StudioBackgroundConfig {
   preset: BackgroundPresetId;
   customColor: string;
+  customImageUrl?: string;
 }
+
+export const DEMO_BACKGROUNDS: { id: string; label: string; url: string }[] = [
+  { id: "sunset-loft", label: "Sunset Loft", url: "/studio-bgs/sunset-loft.jpg" },
+  { id: "industrial-brick", label: "Brick Wall", url: "/studio-bgs/industrial-brick.jpg" },
+  { id: "neon-cyber", label: "Neon Studio", url: "/studio-bgs/neon-cyber.jpg" },
+  { id: "gallery-plaster", label: "Gallery Arch", url: "/studio-bgs/gallery-plaster.jpg" },
+  { id: "midnight-runway", label: "Runway Beam", url: "/studio-bgs/midnight-runway.jpg" },
+];
 
 export interface StudioCameraConfig {
   view: CameraViewPreset;
@@ -114,6 +147,7 @@ export interface ArtworkLayerState {
   flipY: boolean;
   zIndex: number;
   visible: boolean;
+  finish?: "none" | "puff" | "embroidery";
 }
 
 export interface StudioGarmentDTO {
@@ -171,14 +205,15 @@ export interface StudioProjectDTO {
 }
 
 export const FABRIC_PRESETS: FabricPreset[] = [
-  { id: "cotton-jersey", name: "Cotton Jersey", gsm: "220 GSM", roughness: 0.85, metalness: 0.0, bumpScale: 0.018, sheen: 0.12, washContrast: 0 },
-  { id: "heavyweight-cotton", name: "Heavyweight Cotton", gsm: "320 GSM", roughness: 0.9, metalness: 0.0, bumpScale: 0.03, sheen: 0.08, washContrast: 0 },
-  { id: "vintage-wash", name: "Vintage Wash", gsm: "280 GSM", roughness: 0.92, metalness: 0.0, bumpScale: 0.025, sheen: 0.05, washContrast: 0.25 },
-  { id: "acid-wash", name: "Acid Wash", gsm: "300 GSM", roughness: 0.94, metalness: 0.0, bumpScale: 0.035, sheen: 0.04, washContrast: 0.45 },
-  { id: "french-terry", name: "French Terry", gsm: "400 GSM", roughness: 0.88, metalness: 0.0, bumpScale: 0.04, sheen: 0.15, washContrast: 0 },
-  { id: "fleece", name: "Brushed Fleece", gsm: "450 GSM", roughness: 0.96, metalness: 0.0, bumpScale: 0.045, sheen: 0.2, washContrast: 0 },
-  { id: "twill", name: "Heavy Twill", gsm: "340 GSM", roughness: 0.78, metalness: 0.02, bumpScale: 0.028, sheen: 0.22, washContrast: 0 },
-  { id: "ribbed", name: "Ribbed Knit", gsm: "260 GSM", roughness: 0.82, metalness: 0.0, bumpScale: 0.05, sheen: 0.18, washContrast: 0 },
+  { id: "cotton-jersey", name: "Cotton Jersey", gsm: "220 GSM", roughness: 0.87, metalness: 0.0, bumpScale: 0.022, sheen: 0.24, washContrast: 0 },
+  { id: "heavyweight-cotton", name: "Heavyweight Cotton", gsm: "320 GSM", roughness: 0.93, metalness: 0.0, bumpScale: 0.036, sheen: 0.18, washContrast: 0 },
+  { id: "vintage-wash", name: "Vintage Wash", gsm: "280 GSM", roughness: 0.94, metalness: 0.0, bumpScale: 0.032, sheen: 0.14, washContrast: 0.3 },
+  { id: "acid-wash", name: "Acid Wash", gsm: "300 GSM", roughness: 0.95, metalness: 0.0, bumpScale: 0.038, sheen: 0.12, washContrast: 0.5 },
+  { id: "french-terry", name: "French Terry", gsm: "400 GSM", roughness: 0.89, metalness: 0.0, bumpScale: 0.042, sheen: 0.42, washContrast: 0 },
+  { id: "fleece", name: "Brushed Fleece", gsm: "450 GSM", roughness: 0.97, metalness: 0.0, bumpScale: 0.044, sheen: 0.74, washContrast: 0 },
+  { id: "twill", name: "Heavy Twill", gsm: "340 GSM", roughness: 0.70, metalness: 0.0, bumpScale: 0.034, sheen: 0.38, washContrast: 0 },
+  { id: "ribbed", name: "Ribbed Knit", gsm: "260 GSM", roughness: 0.82, metalness: 0.0, bumpScale: 0.052, sheen: 0.36, washContrast: 0 },
+  { id: "waffle-knit", name: "Honeycomb Waffle", gsm: "300 GSM", roughness: 0.86, metalness: 0.0, bumpScale: 0.056, sheen: 0.32, washContrast: 0 },
 ];
 
 export const GARMENT_COLOR_PRESETS = [
@@ -193,15 +228,15 @@ export const GARMENT_COLOR_PRESETS = [
 ];
 
 export const DEFAULT_LIGHTING_CONFIG: StudioLightingConfig = {
-  preset: "softbox",
-  intensity: 1.4,
-  ambientIntensity: 0.75,
-  exposure: 1.05,
-  shadowSoftness: 0.6,
+  preset: "window",
+  intensity: 1.35,
+  ambientIntensity: 0.78,
+  exposure: 1.08,
+  shadowSoftness: 0.65,
 };
 
 export const DEFAULT_BACKGROUND_CONFIG: StudioBackgroundConfig = {
-  preset: "studio-dark",
+  preset: "studio-grey",
   customColor: "#141418",
 };
 

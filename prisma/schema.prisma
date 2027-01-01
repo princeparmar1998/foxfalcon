@@ -24,6 +24,19 @@ enum OrderStatus {
   REJECTED
 }
 
+enum NotificationType {
+  ORDER_PLACED
+  ORDER_STATUS
+  LOW_STOCK
+  NEW_REVIEW
+  SYSTEM
+}
+
+enum NotificationAudience {
+  USER
+  ADMIN
+}
+
 model User {
   id            String    @id @default(cuid())
   name          String?
@@ -39,6 +52,7 @@ model User {
   addresses     Address[]
   customDesigns CustomDesign[]
   reviews       Review[]
+  notifications Notification[]
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 }
@@ -79,21 +93,57 @@ model VerificationToken {
 }
 
 model Color {
-  id          String   @id @default(cuid())
-  name        String   @unique
-  hexCode     String?   // e.g., "#000000", "#FFFFFF"
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  stocks      Stock[]
+  id              String           @id @default(cuid())
+  name            String           @unique
+  hexCode         String?          // e.g., "#000000", "#FFFFFF"
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  stocks          Stock[]
+  stockGroupItems StockGroupItem[]
 }
 
 model Size {
-  id          String   @id @default(cuid())
-  name        String   @unique
+  id              String           @id @default(cuid())
+  name            String           @unique
   // e.g., "S", "M", "L", "XL", "32", "42"
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  stocks      Stock[]
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  stocks          Stock[]
+  stockGroupItems StockGroupItem[]
+}
+
+// ==========================================
+// STOCK-FIRST INVENTORY BATCHES (DYNAMIC)
+// ==========================================
+
+model StockGroup {
+  id               String           @id @default(cuid())
+  name             String
+  category         String           @default("T-Shirts") // T-Shirts, Hoodie, Pant, Lower, etc.
+  notes            String?          @db.Text
+  images           String[]         @default([])
+  // Any number of Studio 3D garment IDs linked to this stock batch
+  studioGarmentIds String[]         @default([])
+  items            StockGroupItem[]
+  products         Product[]
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+}
+
+model StockGroupItem {
+  id           String     @id @default(cuid())
+  stockGroupId String
+  colorId      String
+  sizeId       String
+  quantity     Int        @default(0)
+  restockAlert Int        @default(1)
+
+  stockGroup   StockGroup @relation(fields: [stockGroupId], references: [id], onDelete: Cascade)
+  color        Color      @relation(fields: [colorId], references: [id])
+  size         Size       @relation(fields: [sizeId], references: [id])
+
+  @@unique([stockGroupId, colorId, sizeId])
+  @@index([stockGroupId])
 }
 
 model Stock {
@@ -127,9 +177,11 @@ model Product {
   updatedAt   DateTime @updatedAt
   deletedAt   DateTime?
 
-  // Stock relationships - each product has multiple stock entries
-  // each representing a unique color/size combination
-  stocks      Stock[]
+  // Stock relationships - each product can link to a StockGroup batch (stock-first flow)
+  // or fall back to legacy product-scoped Stock rows
+  stockGroupId String?
+  stockGroup   StockGroup? @relation(fields: [stockGroupId], references: [id], onDelete: SetNull)
+  stocks       Stock[]
 }
 
 model Category {
@@ -141,18 +193,27 @@ model Category {
 }
 
 model Order {
-  id              String      @id @default(cuid())
-  userId          String
-  user            User        @relation(fields: [userId], references: [id])
-  items           OrderItem[]
-  totalAmount     Decimal     @db.Decimal(10, 2)
-  status          OrderStatus @default(PENDING)
-  paymentMethod   String      @default("COD")
-  addressId       String
-  address         Address     @relation(fields: [addressId], references: [id])
-  stripeSessionId String?     @unique
-  createdAt       DateTime    @default(now())
-  updatedAt       DateTime    @updatedAt
+  id                String      @id @default(cuid())
+  userId            String
+  user              User        @relation(fields: [userId], references: [id])
+  items             OrderItem[]
+  totalAmount       Decimal     @db.Decimal(10, 2)
+  advancePaid       Decimal     @default(0) @db.Decimal(10, 2)
+  codBalance        Decimal     @default(0) @db.Decimal(10, 2)
+  status            OrderStatus @default(PENDING)
+  paymentMethod     String      @default("COD")
+  addressId         String
+  address           Address     @relation(fields: [addressId], references: [id])
+  stripeSessionId   String?     @unique
+  courierName       String?
+  trackingNumber    String?
+  trackingUrl       String?
+  currentLocation   String?
+  estimatedDelivery DateTime?
+  trackingHistory   Json?
+  stockRestored     Boolean     @default(false)
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
 }
 
 model OrderItem {
@@ -163,6 +224,8 @@ model OrderItem {
   product   Product @relation(fields: [productId], references: [id])
   quantity  Int
   price     Decimal @db.Decimal(10, 2)
+  size      String?
+  color     String?
 }
 
 model Wishlist {
@@ -208,6 +271,23 @@ model Review {
   updatedAt DateTime @updatedAt
 
   @@unique([userId, productId]) // Limit to one review per product per user
+}
+
+model Notification {
+  id        String               @id @default(cuid())
+  userId    String?
+  user      User?                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  audience  NotificationAudience @default(USER)
+  type      NotificationType     @default(SYSTEM)
+  title     String
+  message   String               @db.Text
+  link      String?
+  isRead    Boolean              @default(false)
+  metadata  Json?
+  createdAt DateTime             @default(now())
+
+  @@index([userId, isRead, createdAt])
+  @@index([audience, isRead, createdAt])
 }
 
 model AiImageTags {

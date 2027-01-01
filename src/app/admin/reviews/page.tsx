@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import {
   Search,
   MoreVertical,
@@ -32,30 +32,23 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Badge } from "@/components/ui/badge";
+import { useQueryClient } from "@tanstack/react-query";
+import { invalidateReviewCaches, useAdminReviewsQuery } from "@/hooks/use-queries";
 import { adminApi } from "@/lib/api";
 import { showToast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
 export default function AdminReviewsPage() {
-  const [reviews, setReviews] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
+  const reviewsQuery = useAdminReviewsQuery();
+  const reviews: any[] = Array.isArray(reviewsQuery.data) ? reviewsQuery.data : [];
+  const loading = reviewsQuery.isLoading;
   const [search, setSearch] = useState("");
 
-  const fetchReviews = async () => {
-    try {
-      setLoading(true);
-      const data = await adminApi.getReviews();
-      setReviews(data);
-    } catch (err) {
-      showToast.error("Failed to load reviews", err);
-    } finally {
-      setLoading(false);
-    }
+  const fetchReviews = () => {
+    invalidateReviewCaches(queryClient);
+    void reviewsQuery.refetch();
   };
-
-  useEffect(() => {
-    fetchReviews();
-  }, []);
 
   const handleDeleteReview = async (id: string) => {
     if (!confirm("Are you sure you want to delete this review? This action cannot be undone.")) return;

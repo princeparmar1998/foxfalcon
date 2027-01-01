@@ -181,9 +181,16 @@ export default function OrdersPage() {
                       )}
                     </div>
                     <div className="flex items-center gap-4 w-full sm:w-auto justify-between">
-                      <span className="text-xl font-black text-primary">
-                        ₹{parseFloat(order.totalAmount).toFixed(2)}
-                      </span>
+                      <div className="flex flex-col items-start sm:items-end">
+                        <span className="text-xl font-black text-primary">
+                          ₹{parseFloat(order.totalAmount).toFixed(2)}
+                        </span>
+                        {(order.paymentMethod || "").toUpperCase() === "PARTIAL_COD" && (
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-amber-500">
+                            ₹{parseFloat(order.advancePaid || 0).toFixed(0)} Paid • ₹{parseFloat(order.codBalance || 0).toFixed(0)} Due
+                          </span>
+                        )}
+                      </div>
                       <Button
                         onClick={() => setExpandedOrderId(expandedOrderId === order.id ? null : order.id)}
                         variant="outline"
@@ -299,16 +306,31 @@ export default function OrdersPage() {
                                 <MapPin className="w-3.5 h-3.5 text-primary" /> Shipping Address
                               </h4>
                               <div className="bg-muted/20 p-4 rounded-xl border border-border space-y-3 flex flex-col justify-between h-[calc(100%-28px)]">
-                                <div className="text-xs text-muted-foreground leading-relaxed">
-                                  <p className="font-bold text-foreground mb-1">{order.user?.name || "Recipient"}</p>
-                                  {order.address ? (
-                                    <>
-                                      {order.address.street}<br />
-                                      {order.address.city}, {order.address.state} {order.address.postalCode}<br />
-                                      {order.address.country}
-                                    </>
-                                  ) : (
-                                    "Address details unavailable"
+                                <div className="text-xs text-muted-foreground leading-relaxed space-y-2">
+                                  <div>
+                                    <p className="font-bold text-foreground mb-1">{order.user?.name || "Recipient"}</p>
+                                    {order.address ? (
+                                      <>
+                                        {order.address.street}<br />
+                                        {order.address.city}, {order.address.state} {order.address.postalCode}<br />
+                                        {order.address.country}
+                                      </>
+                                    ) : (
+                                      "Address details unavailable"
+                                    )}
+                                  </div>
+                                  {(order.courierName || order.trackingNumber || order.currentLocation) && (
+                                    <div className="pt-2 border-t border-border/50 text-[11px] space-y-0.5">
+                                      {order.courierName && (
+                                        <div>Courier: <strong className="text-foreground">{order.courierName}</strong></div>
+                                      )}
+                                      {order.trackingNumber && (
+                                        <div>AWB: <strong className="font-mono text-primary">{order.trackingNumber}</strong></div>
+                                      )}
+                                      {order.currentLocation && (
+                                        <div>Location: <strong className="text-foreground">{order.currentLocation}</strong></div>
+                                      )}
+                                    </div>
                                   )}
                                 </div>
                                 <div className="pt-3 border-t border-border/50 flex flex-col sm:flex-row gap-2">

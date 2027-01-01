@@ -1,33 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { BarChart3, TrendingUp, ShoppingBag, Users, IndianRupee, Package, Loader2 } from "lucide-react";
-import { adminApi } from "@/lib/api";
-import { showToast } from "@/lib/toast";
+import { useAdminOrdersQuery, useAdminStatsQuery } from "@/hooks/use-queries";
 
 export default function AdminAnalyticsPage() {
-  const [stats, setStats] = useState<any>(null);
-  const [orders, setOrders] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const statsQuery = useAdminStatsQuery();
+  const ordersQuery = useAdminOrdersQuery();
 
-  useEffect(() => {
-    const fetchAll = async () => {
-      try {
-        const [statsData, ordersData] = await Promise.all([
-          adminApi.getStats(),
-          adminApi.getOrders(),
-        ]);
-        setStats(statsData);
-        setOrders(ordersData);
-      } catch (err) {
-        showToast.error("Failed to load analytics", err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchAll();
-  }, []);
+  const stats: any = statsQuery.data ?? null;
+  const orders: any[] = Array.isArray(ordersQuery.data) ? ordersQuery.data : [];
+  const loading = statsQuery.isLoading || ordersQuery.isLoading;
 
   // Revenue by status
   const revenueByStatus = orders.reduce((acc: any, order) => {

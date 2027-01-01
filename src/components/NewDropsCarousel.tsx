@@ -7,6 +7,7 @@ import { ChevronLeft, ChevronRight, Eye, ShoppingBag } from "lucide-react";
 import { WishlistButton } from "@/components/WishlistButton";
 import { ProductCard } from "@/components/ProductCard";
 import { useCart } from "@/hooks/use-cart";
+import { usePrefetchCatalog } from "@/hooks/use-queries";
 import { cn } from "@/lib/utils";
 
 export interface ProductItem {
@@ -29,6 +30,7 @@ interface NewDropsCarouselProps {
 
 export function NewDropsCarousel({ products: initialProducts }: NewDropsCarouselProps) {
   const cart = useCart();
+  const prefetchCatalog = usePrefetchCatalog();
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [isHovered, setIsHovered] = useState(false);
   const [hoveredCardId, setHoveredCardId] = useState<string | null>(null);
@@ -135,7 +137,11 @@ export function NewDropsCarousel({ products: initialProducts }: NewDropsCarousel
     }
   ];
 
-  const products = initialProducts && initialProducts.length > 0 ? initialProducts : defaultProducts;
+  // Keep existing showcase cards intact and add any Admin-marked Featured products at the front
+  const products =
+    initialProducts && initialProducts.length > 0
+      ? [...initialProducts, ...defaultProducts]
+      : defaultProducts;
 
   // Auto-scroll effect: Holds/pauses when hovered!
   useEffect(() => {
@@ -224,7 +230,7 @@ export function NewDropsCarousel({ products: initialProducts }: NewDropsCarousel
           </div>
 
           {/* Right Controls */}
-          <div className="flex items-center gap-2 md:gap-3">
+          <div className="flex items-center gap-1.5 sm:gap-2 md:gap-3 shrink-0">
 
             <button
               onClick={handleScrollLeft}
@@ -244,6 +250,8 @@ export function NewDropsCarousel({ products: initialProducts }: NewDropsCarousel
 
             <Link
               href="/shop?sort=newest"
+              onMouseEnter={prefetchCatalog}
+              onTouchStart={prefetchCatalog}
               className="px-5 py-2 rounded-full bg-[#f0f0f2] hover:bg-[#e4e4e7] dark:bg-card dark:hover:bg-muted text-xs md:text-sm font-semibold text-foreground transition-all duration-200 shadow-sm hover:scale-105 active:scale-95 ml-1 hidden sm:inline-block"
             >
               Discover more
